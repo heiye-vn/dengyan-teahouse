@@ -66,8 +66,9 @@ function pickAiProfile(existingSeats) {
 async function generateUniqueRoomCode(db) {
   for (let i = 0; i < 8; i++) {
     const code = genRoomCode();
-    const res = await db.collection('rooms').where({ roomCode: code, status: 'WAITING' }).get();
-    if (!res.data || res.data.length === 0) return code;
+    const res = await db.collection('rooms').where({ roomCode: code }).get();
+    const hasActive = (res.data || []).some((r) => r.status !== 'CLOSED');
+    if (!hasActive) return code;
   }
   return genRoomCode();
 }
@@ -278,16 +279,34 @@ async function handleRoomManager(event, ctx) {
           room.seats[idx].online = false;
           room.seats[idx].autoPlay = true;
         } else {
+          // 记录重排前的赢家与庄家 openid，重排后精准重映射索引（避免下局错庄）
+          const prevWinnerOpenId =
+            room.winnerSeat !== null && room.seats[room.winnerSeat]
+              ? room.seats[room.winnerSeat].openid
+              : null;
+          const prevDealerOpenId =
+            room.seats[room.dealerSeat] ? room.seats[room.dealerSeat].openid : null;
+
           room.seats.splice(idx, 1);
           const remainingHumans = room.seats.filter((s) => s.type === 'HUMAN');
           if (remainingHumans.length === 0) {
             room.status = 'CLOSED';
             room.seats = [];
+            room.winnerSeat = null;
+            room.dealerSeat = 0;
           } else {
             room.seats = room.seats.map((s, i) => ({ ...s, seatIndex: i }));
             if (room.hostOpenId === openid) {
               room.hostOpenId = remainingHumans[0].openid;
               remainingHumans[0].ready = true;
+            }
+            if (prevWinnerOpenId !== null) {
+              const newWinnerIdx = room.seats.findIndex((s) => s.openid === prevWinnerOpenId);
+              room.winnerSeat = newWinnerIdx >= 0 ? newWinnerIdx : null;
+            }
+            if (prevDealerOpenId !== null) {
+              const newDealerIdx = room.seats.findIndex((s) => s.openid === prevDealerOpenId);
+              room.dealerSeat = newDealerIdx >= 0 ? newDealerIdx : 0;
             }
           }
         }

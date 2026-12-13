@@ -11,6 +11,9 @@ import {
 import type { IRoomService, TableStateListener } from './roomService';
 
 const AI_STEP_DELAY_MS = 850;
+const FALLBACK_DRIVER_EXTRA_MS = 2500;
+const RETRY_TICK_MS = 1500;
+const RECONNECT_DELAY_MS = 2000;
 
 interface CloudFnResult {
   ok: boolean;
@@ -47,11 +50,13 @@ export class CloudRoomService implements IRoomService {
   private myOpenId = '';
   private room: RoomState | null = null;
   private myHand: Card[] = [];
+  private serverOffsetMs = 0;
   private listeners = new Set<TableStateListener>();
   private roomWatcher: RealtimeWatcher | null = null;
   private handWatcher: RealtimeWatcher | null = null;
   private stepTimer: ReturnType<typeof setTimeout> | null = null;
   private timeoutTimer: ReturnType<typeof setTimeout> | null = null;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private disposed = false;
 
   private constructor(roomId: string, myOpenId: string) {
@@ -89,26 +94,82 @@ export class CloudRoomService implements IRoomService {
     return svc;
   }
 
-  private async connect(): Promise<void> {
+  private getHandQueryFilter(): Record<string, string> {
+    // 严格携带 _openid 条件满足 CloudBase 自定义安全规则 doc._openid == auth.openid
+    return {
+      roomId: this.roomId,
+      _openid: this.myOpenId || '{openid}',
+    };
+  }
+
+  private updateClockOffset(room: RoomState | null): void {
+    if (room && typeof room.updatedAt === 'number' && room.updatedAt > 0) {
+      this.serverOffsetMs = room.updatedAt - Date.now();
+    }
+  }
+
+  private async fetchSnapshots(): Promise<void> {
     const db = wx.cloud.database();
     const initialSnap = await db.collection('rooms').doc(this.roomId).get();
     this.room = initialSnap.data as unknown as RoomState;
+    this.updateClockOffset(this.room);
 
-    // 通过自己的手牌或云函数确认当前 openid：拉取只读 player_hands 匹配本房间本人文档
-    // 注意：等待阶段尚无手牌文档，可在开局后按 openid 监听；这里先从当前房间或调用 ping 获取 openid
-    const myHandsQuery = await db
-      .collection('player_hands')
-      .where({ roomId: this.roomId })
-      .get();
-    if (myHandsQuery.data && myHandsQuery.data.length > 0) {
-      const doc = myHandsQuery.data[0] as Record<string, unknown>;
-      this.myOpenId = String(doc.openid || doc._openid || '');
-      this.myHand = (doc.cards as Card[]) || [];
-    } else if (this.room && this.room.seats.length > 0) {
-      // 刚建房或刚加入时，最新落座的本人可通过 hostOpenId（建房）或最后一位 HUMAN 预估，待 watch 同步精准对齐
+    try {
+      const myHandsQuery = await db
+        .collection('player_hands')
+        .where(this.getHandQueryFilter())
+        .get();
+      if (myHandsQuery.data && myHandsQuery.data.length > 0) {
+        const doc = myHandsQuery.data[0] as Record<string, unknown>;
+        const oid = String(doc.openid || doc._openid || '');
+        if (oid && !this.myOpenId) this.myOpenId = oid;
+        this.myHand = (doc.cards as Card[]) || [];
+      }
+    } catch (err) {
+      // WAITING 阶段尚无手牌文档或权限异常时记录告警不崩溃
+      console.warn('[CloudRoomService] 初始拉取手牌失败：', err);
+    }
+
+    // 仅在 res.openid 与手牌均为空时才做兜底推断，绝不覆写已知 myOpenId
+    if (!this.myOpenId && this.room && this.room.seats.length > 0) {
       const humans = this.room.seats.filter((s) => s.type === 'HUMAN');
       this.myOpenId = humans[humans.length - 1]?.openid || this.room.hostOpenId;
     }
+  }
+
+  private closeWatchers(): void {
+    if (this.roomWatcher) {
+      try {
+        this.roomWatcher.close();
+      } catch {
+        // 忽略
+      }
+      this.roomWatcher = null;
+    }
+    if (this.handWatcher) {
+      try {
+        this.handWatcher.close();
+      } catch {
+        // 忽略
+      }
+      this.handWatcher = null;
+    }
+  }
+
+  private scheduleReconnect(): void {
+    if (this.disposed || this.reconnectTimer !== null) return;
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      if (this.disposed) return;
+      this.refresh().catch(() => {
+        this.scheduleReconnect();
+      });
+    }, RECONNECT_DELAY_MS);
+  }
+
+  private startWatchers(): void {
+    this.closeWatchers();
+    const db = wx.cloud.database();
 
     this.roomWatcher = db
       .collection('rooms')
@@ -118,34 +179,48 @@ export class CloudRoomService implements IRoomService {
           if (this.disposed) return;
           if (snapshot.docs && snapshot.docs.length > 0) {
             this.room = snapshot.docs[0] as unknown as RoomState;
+            this.updateClockOffset(this.room);
             this.emit();
           }
         },
         onError: (err) => {
-          console.warn('[CloudRoomService] rooms watch 异常：', err);
+          console.warn('[CloudRoomService] rooms watch 断线，准备自动重连：', err);
+          this.scheduleReconnect();
         },
       });
 
-    // 利用安全规则 doc._openid == auth.openid 监听自己在该房间的私有手牌文档
     this.handWatcher = db
       .collection('player_hands')
-      .where({ roomId: this.roomId })
+      .where(this.getHandQueryFilter())
       .watch({
         onChange: (snapshot) => {
           if (this.disposed) return;
           if (snapshot.docs && snapshot.docs.length > 0) {
             const doc = snapshot.docs[0] as Record<string, unknown>;
             const oid = String(doc.openid || doc._openid || '');
-            if (oid) this.myOpenId = oid;
+            if (oid && !this.myOpenId) this.myOpenId = oid;
             this.myHand = (doc.cards as Card[]) || [];
             this.emit();
           }
         },
         onError: (err) => {
-          console.warn('[CloudRoomService] player_hands watch 异常：', err);
+          console.warn('[CloudRoomService] player_hands watch 断线，准备自动重连：', err);
+          this.scheduleReconnect();
         },
       });
+  }
 
+  private async connect(): Promise<void> {
+    await this.fetchSnapshots();
+    this.startWatchers();
+    this.emit();
+  }
+
+  /** 前台恢复或断线重连时重新同步快照并重建监听 */
+  async refresh(): Promise<void> {
+    if (this.disposed) return;
+    await this.fetchSnapshots();
+    this.startWatchers();
     this.emit();
   }
 
@@ -198,16 +273,60 @@ export class CloudRoomService implements IRoomService {
     }
   }
 
-  /**
-   * 选出当前客户端是否负责驱动 AI 步进（优先在线房主，其次在线人类座位号最小者）
-   * 云函数内带有 expectedTurnSeq 幂等校验，即使多端并发也不会重复出牌
-   */
   private isDesignatedDriver(): boolean {
     if (!this.room) return false;
     const onlineHumans = this.room.seats.filter((s) => s.type === 'HUMAN' && s.online);
     const hostOnline = onlineHumans.find((s) => s.openid === this.room!.hostOpenId);
     const driver = hostOnline ?? onlineHumans[0];
     return Boolean(driver && driver.openid === this.myOpenId);
+  }
+
+  private scheduleAiTick(expectedTurnSeq: number, delayMs: number): void {
+    if (this.stepTimer !== null) clearTimeout(this.stepTimer);
+    this.stepTimer = setTimeout(() => {
+      this.stepTimer = null;
+      if (this.disposed || !this.room || this.room.turnSeq !== expectedTurnSeq) return;
+      callCloud('gameAction', {
+        action: 'STEP_AI',
+        roomId: this.roomId,
+        expectedTurnSeq,
+      })
+        .then((res) => {
+          // 若服务端返 noop 但本地尚未收到新 turnSeq，延迟重试防锁死
+          if (res.noop && !this.disposed && this.room && this.room.turnSeq === expectedTurnSeq) {
+            this.scheduleAiTick(expectedTurnSeq, RETRY_TICK_MS);
+          }
+        })
+        .catch(() => {
+          if (!this.disposed && this.room && this.room.turnSeq === expectedTurnSeq) {
+            this.scheduleAiTick(expectedTurnSeq, RETRY_TICK_MS);
+          }
+        });
+    }, delayMs);
+  }
+
+  private scheduleTimeoutTick(expectedTurnSeq: number, delayMs: number): void {
+    if (this.timeoutTimer !== null) clearTimeout(this.timeoutTimer);
+    this.timeoutTimer = setTimeout(() => {
+      this.timeoutTimer = null;
+      if (this.disposed || !this.room || this.room.turnSeq !== expectedTurnSeq) return;
+      callCloud('gameAction', {
+        action: 'TIMEOUT_TICK',
+        roomId: this.roomId,
+        expectedTurnSeq,
+      })
+        .then((res) => {
+          // 若客户端时钟略快于服务端导致早期 noop，延迟重试直到服务端过 deadline
+          if (res.noop && !this.disposed && this.room && this.room.turnSeq === expectedTurnSeq) {
+            this.scheduleTimeoutTick(expectedTurnSeq, RETRY_TICK_MS);
+          }
+        })
+        .catch(() => {
+          if (!this.disposed && this.room && this.room.turnSeq === expectedTurnSeq) {
+            this.scheduleTimeoutTick(expectedTurnSeq, RETRY_TICK_MS);
+          }
+        });
+    }, delayMs);
   }
 
   private scheduleDriverTick(): void {
@@ -218,29 +337,19 @@ export class CloudRoomService implements IRoomService {
     if (!currentSeat) return;
 
     const expectedTurnSeq = this.room.turnSeq;
+    const isPrimary = this.isDesignatedDriver();
 
     if (currentSeat.type === 'AI' || currentSeat.autoPlay) {
-      if (!this.isDesignatedDriver()) return;
-      this.stepTimer = setTimeout(() => {
-        if (this.disposed || !this.room || this.room.turnSeq !== expectedTurnSeq) return;
-        callCloud('gameAction', {
-          action: 'STEP_AI',
-          roomId: this.roomId,
-          expectedTurnSeq,
-        }).catch(() => {});
-      }, AI_STEP_DELAY_MS);
+      // 主驱动 850ms 触发，非主驱动在线客户端 3350ms 兜底触发（防房主切后台死锁）
+      const delayMs = isPrimary
+        ? AI_STEP_DELAY_MS
+        : AI_STEP_DELAY_MS + FALLBACK_DRIVER_EXTRA_MS;
+      this.scheduleAiTick(expectedTurnSeq, delayMs);
     } else {
-      // 超时托管由在线客户端兜底触发（非主驱动方多延迟 1.5s 减少无谓并发）
-      const extraDelay = this.isDesignatedDriver() ? 500 : 2000;
-      const delayMs = Math.max(500, this.room.turnDeadline - Date.now() + extraDelay);
-      this.timeoutTimer = setTimeout(() => {
-        if (this.disposed || !this.room || this.room.turnSeq !== expectedTurnSeq) return;
-        callCloud('gameAction', {
-          action: 'TIMEOUT_TICK',
-          roomId: this.roomId,
-          expectedTurnSeq,
-        }).catch(() => {});
-      }, delayMs);
+      const estimatedServerNow = Date.now() + this.serverOffsetMs;
+      const extraDelay = isPrimary ? 600 : 2200;
+      const delayMs = Math.max(500, this.room.turnDeadline - estimatedServerNow + extraDelay);
+      this.scheduleTimeoutTick(expectedTurnSeq, delayMs);
     }
   }
 
@@ -274,7 +383,6 @@ export class CloudRoomService implements IRoomService {
 
   async playCards(cardIds: string[], preferredOption?: PlayIntent): Promise<void> {
     if (!this.room) throw new Error('尚未连接房间');
-    // 提交前先用本地共享引擎即时预校验，拦截明显非法出牌减少网络往返
     const chosen = this.myHand.filter((c) => cardIds.includes(c.id));
     const localMatch = matchPlayOption(
       chosen,
@@ -331,22 +439,11 @@ export class CloudRoomService implements IRoomService {
   dispose(): void {
     this.disposed = true;
     this.clearTimers();
-    if (this.roomWatcher) {
-      try {
-        this.roomWatcher.close();
-      } catch {
-        // 忽略
-      }
-      this.roomWatcher = null;
+    if (this.reconnectTimer !== null) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
     }
-    if (this.handWatcher) {
-      try {
-        this.handWatcher.close();
-      } catch {
-        // 忽略
-      }
-      this.handWatcher = null;
-    }
+    this.closeWatchers();
     this.listeners.clear();
   }
 }

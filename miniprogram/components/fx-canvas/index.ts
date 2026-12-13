@@ -30,9 +30,11 @@ Component({
     stopLoop() {
       const self = this as unknown as {
         _rafId?: number;
+        _playToken?: number;
         _canvas?: WechatMiniprogram.Canvas;
         _ctx?: WechatMiniprogram.CanvasRenderingContext.CanvasRenderingContext2D;
       };
+      self._playToken = (self._playToken || 0) + 1;
       if (self._rafId && self._canvas) {
         try {
           self._canvas.cancelAnimationFrame(self._rafId);
@@ -46,15 +48,25 @@ Component({
     /** 按需唤醒顶层透明 Canvas 2D 播放粒子特效，播完自动清空并休眠 */
     playEffect(type: FxType, label?: string) {
       this.stopLoop();
+      const self = this as unknown as {
+        _rafId?: number;
+        _playToken?: number;
+        _canvas?: WechatMiniprogram.Canvas;
+      };
+      const token = (self._playToken || 0) + 1;
+      self._playToken = token;
+
       this.setData({ active: true }, () => {
+        if (self._playToken !== token) return;
         const query = this.createSelectorQuery();
         query
           .select('#fxCanvas')
           .fields({ node: true, size: true })
           .exec((res) => {
+            if (self._playToken !== token) return;
             const node = res && res[0] && res[0].node;
             if (!node) {
-              this.setData({ active: false });
+              if (self._playToken === token) this.setData({ active: false });
               return;
             }
             const width = res[0].width || 375;
@@ -66,10 +78,6 @@ Component({
             const ctx = node.getContext('2d') as WechatMiniprogram.CanvasRenderingContext.CanvasRenderingContext2D;
             ctx.scale(dpr, dpr);
 
-            const self = this as unknown as {
-              _rafId?: number;
-              _canvas?: WechatMiniprogram.Canvas;
-            };
             self._canvas = node;
 
             const particles: Particle[] = [];
@@ -125,6 +133,7 @@ Component({
 
             let frame = 0;
             const render = () => {
+              if (self._playToken !== token) return;
               frame++;
               ctx.clearRect(0, 0, width, height);
 
@@ -188,12 +197,15 @@ Component({
                 ctx.restore();
               }
 
+              if (self._playToken !== token) return;
               if (frame < totalFrames) {
                 self._rafId = node.requestAnimationFrame(render);
               } else {
                 ctx.clearRect(0, 0, width, height);
                 self._rafId = undefined;
-                this.setData({ active: false });
+                if (self._playToken === token) {
+                  this.setData({ active: false });
+                }
               }
             };
 

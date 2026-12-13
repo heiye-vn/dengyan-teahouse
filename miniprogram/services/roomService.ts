@@ -15,6 +15,7 @@ export interface IRoomService {
   removeAi(seatIndex: number): Promise<void>;
   toggleReady(ready: boolean): Promise<void>;
   startNextRound(): Promise<void>;
+  refresh?(): Promise<void>;
   leaveRoom(): Promise<void>;
   dispose(): void;
 }

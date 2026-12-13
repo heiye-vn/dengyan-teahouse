@@ -1,14 +1,15 @@
-<view class="table-page teahouse-bg" style="padding-top: {{statusBarHeight + 8}}px;">
+<view class="table-page teahouse-bg" style="padding-top: {{topSafePx}}px;">
   <!-- 1. 顶部茶馆状态条 -->
   <view class="top-bar">
     <view class="top-left">
       <view class="top-btn" bindtap="onConfirmExit">‹ 退出</view>
-      <view class="room-pill">{{mode === 'LOCAL' ? '单机' : '房 ' + roomCode}} · 第{{roundNumber}}局</view>
+      <view class="room-pill" bindtap="onCopyRoomCode">{{mode === 'LOCAL' ? '单机' : '房 ' + roomCode}} · 第{{roundNumber}}局</view>
     </view>
     <view class="top-right">
       <view class="stat-pill">余牌 {{deckCount}}</view>
       <view class="stat-pill stat-pill--gold">{{multiplier}}倍</view>
       <view class="icon-btn" bindtap="onToggleScoreDrawer">榜</view>
+      <view class="icon-btn" bindtap="onToggleRulesModal">规</view>
       <view class="icon-btn" bindtap="onToggleMute">{{muted ? '静' : '音'}}</view>
     </view>
   </view>
@@ -17,7 +18,7 @@
   <view class="top-zone">
     <view
       wx:for="{{topSeats}}"
-      wx:key="seat.seatIndex"
+      wx:key="seatIndex"
       class="opp-card opp-card--{{density}} {{item.isTurn ? 'opp-card--turn' : ''}}"
     >
       <view wx:if="{{item.emoteText}}" class="emote-bubble">{{item.emoteText}}</view>
@@ -43,7 +44,7 @@
     <view class="side-col side-col--left">
       <view
         wx:for="{{leftSeats}}"
-        wx:key="seat.seatIndex"
+        wx:key="seatIndex"
         class="opp-card opp-card--side opp-card--{{density}} {{item.isTurn ? 'opp-card--turn' : ''}}"
       >
         <view wx:if="{{item.emoteText}}" class="emote-bubble emote-bubble--right">{{item.emoteText}}</view>
@@ -55,6 +56,7 @@
         <view class="opp-meta">
           <text class="opp-cards">{{item.seat.cardCount}}张</text>
           <text wx:if="{{item.isTurn}}" class="opp-timer">{{countdownSec}}s</text>
+          <text wx:elif="{{item.seat.autoPlay}}" class="opp-tag">托管</text>
         </view>
         <text wx:if="{{item.seat.lastActionText}}" class="opp-action">{{item.seat.lastActionText}}</text>
       </view>
@@ -67,9 +69,9 @@
         <view class="played-cards">
           <view
             wx:for="{{lastPlayCards}}"
-            wx:key="card.id"
+            wx:key="id"
             class="played-slot"
-            style="margin-left: {{index === 0 ? 0 : -28}}rpx; z-index: {{index + 1}};"
+            style="margin-left: {{index === 0 ? 0 : playedOverlapRpx}}rpx; z-index: {{index + 1}};"
           >
             <playing-card card="{{item.card}}" size="md" asRankLabel="{{item.asRankLabel}}" />
           </view>
@@ -85,7 +87,7 @@
     <view class="side-col side-col--right">
       <view
         wx:for="{{rightSeats}}"
-        wx:key="seat.seatIndex"
+        wx:key="seatIndex"
         class="opp-card opp-card--side opp-card--{{density}} {{item.isTurn ? 'opp-card--turn' : ''}}"
       >
         <view wx:if="{{item.emoteText}}" class="emote-bubble emote-bubble--left">{{item.emoteText}}</view>
@@ -97,6 +99,7 @@
         <view class="opp-meta">
           <text class="opp-cards">{{item.seat.cardCount}}张</text>
           <text wx:if="{{item.isTurn}}" class="opp-timer">{{countdownSec}}s</text>
+          <text wx:elif="{{item.seat.autoPlay}}" class="opp-tag">托管</text>
         </view>
         <text wx:if="{{item.seat.lastActionText}}" class="opp-action">{{item.seat.lastActionText}}</text>
       </view>
@@ -208,6 +211,17 @@
           {{item.totalScore >= 0 ? '+' + item.totalScore : item.totalScore}}
         </text>
       </view>
+    </view>
+  </view>
+
+  <!-- 桌内川味规则速览抽屉 -->
+  <view wx:if="{{showRulesModal}}" class="drawer-mask" bindtap="onToggleRulesModal">
+    <view class="score-sheet" catchtap="">
+      <text class="drawer-title">四川带赖子干瞪眼 · 速查</text>
+      <view class="quick-rule">· 单张/对子：严格大 1 点或 2 / 22 压；顺子(3张起)/连对(2对起)不含 2，同长度大 1 点压。</view>
+      <view class="quick-rule">· 大小王百搭赖子：常规禁单出，仅最后 1 张王先手可清手；选牌多义轻点胶囊一键切换。</view>
+      <view class="quick-rule">· 炸弹 3 张起（允许赖子叠加），张数多压张数少；双王/多王炸稳压一切普通炸弹。</view>
+      <view class="quick-rule">· 炸弹/王炸全局 ×2，全程未出牌（春天）个人 ×2，受房主设定封顶限制。</view>
     </view>
   </view>
 

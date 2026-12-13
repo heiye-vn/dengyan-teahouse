@@ -31,6 +31,7 @@ Page({
 
   _unsub: null as (() => void) | null,
   _navigatedToTable: false,
+  _exited: false,
 
   onLoad() {
     const svc = getActiveRoomService();
@@ -42,10 +43,24 @@ Page({
     this._unsub = svc.subscribe((state) => this.applyState(state));
   },
 
+  onShow() {
+    const svc = getActiveRoomService();
+    if (svc && svc.refresh) {
+      svc.refresh().catch(() => {});
+    }
+  },
+
   onUnload() {
     if (this._unsub) {
       this._unsub();
       this._unsub = null;
+    }
+    if (!this._navigatedToTable && !this._exited) {
+      const svc = getActiveRoomService();
+      if (svc) {
+        svc.leaveRoom().catch(() => {});
+        setActiveRoomService(null);
+      }
     }
   },
 
@@ -176,6 +191,7 @@ Page({
   },
 
   async onLeaveRoom() {
+    this._exited = true;
     const svc = getActiveRoomService();
     if (svc) {
       await svc.leaveRoom();

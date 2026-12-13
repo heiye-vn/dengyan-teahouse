@@ -973,7 +973,7 @@ function applyPlay(room, secrets, hands, seatIndex, cardIds, preferred, now = Da
         lastActionText: matched.label
       };
     }
-    return { ...seat };
+    return { ...seat, lastActionText: "" };
   });
   const nextVersion = room.version + 1;
   const lastPlay = {

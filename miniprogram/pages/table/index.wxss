@@ -251,9 +251,12 @@
 
 .played-cards {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  max-width: 400rpx;
+  row-gap: 8rpx;
+  max-width: 380rpx;
+  overflow: visible;
 }
 
 .played-slot {
@@ -570,4 +573,11 @@
 
 .sb-neg {
   color: #B8332A;
+}
+
+.quick-rule {
+  font-size: 23rpx;
+  line-height: 1.65;
+  color: #3B2314;
+  margin-bottom: 10rpx;
 }

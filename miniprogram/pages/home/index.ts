@@ -13,7 +13,7 @@ import {
 
 Page({
   data: {
-    statusBarHeight: 24,
+    topSafePx: 88,
     cloudConfigured: isCloudConfigured(),
     avatars: TEA_AVATARS,
     nickName: '茶馆掌柜',
@@ -47,7 +47,13 @@ Page({
   onLoad(options: Record<string, string | undefined>) {
     try {
       const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
-      this.setData({ statusBarHeight: info.statusBarHeight || 24 });
+      const statusBar = info.statusBarHeight || 24;
+      const menuRect = wx.getMenuButtonBoundingClientRect
+        ? wx.getMenuButtonBoundingClientRect()
+        : null;
+      // 顶部避开微信原生胶囊底部，防止真机遮挡右侧「川味规则」按钮
+      const topSafePx = menuRect && menuRect.bottom > 0 ? menuRect.bottom + 10 : statusBar + 52;
+      this.setData({ topSafePx });
     } catch {
       // 默认安全高度
     }
@@ -112,10 +118,12 @@ Page({
   },
 
   openQuickModal() {
+    this.closeAllModals();
     this.setData({ showQuickModal: true });
   },
 
   openCreateModal() {
+    this.closeAllModals();
     if (!this.data.cloudConfigured) {
       this.setData({ showCloudGuideModal: true });
       return;
@@ -124,6 +132,7 @@ Page({
   },
 
   openJoinModal() {
+    this.closeAllModals();
     if (!this.data.cloudConfigured) {
       this.setData({ showCloudGuideModal: true });
       return;
@@ -132,6 +141,7 @@ Page({
   },
 
   openRulesModal() {
+    this.closeAllModals();
     this.setData({ showRulesModal: true });
   },
 

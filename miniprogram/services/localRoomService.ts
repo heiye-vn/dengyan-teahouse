@@ -253,13 +253,21 @@ export class LocalRoomService implements IRoomService {
   }
 
   async toggleAutoPlay(enabled: boolean): Promise<void> {
+    const now = Date.now();
+    const shouldRefreshDeadline =
+      !enabled &&
+      this.room.status === 'PLAYING' &&
+      this.room.currentTurnSeat === this.mySeatIndex;
     this.room = {
       ...this.room,
       seats: this.room.seats.map((s) =>
         s.seatIndex === this.mySeatIndex ? { ...s, autoPlay: enabled } : s
       ),
+      turnDeadline: shouldRefreshDeadline
+        ? now + this.room.config.turnTimeoutSec * 1000
+        : this.room.turnDeadline,
       version: this.room.version + 1,
-      updatedAt: Date.now(),
+      updatedAt: now,
     };
     this.emit();
   }

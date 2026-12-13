@@ -108,6 +108,14 @@ async function handleGameAction(event, ctx) {
         const seat = room.seats.find((s) => s.type === 'HUMAN' && s.openid === openid);
         if (!seat) return { ok: false, error: '你不在该房间中' };
         seat.autoPlay = Boolean(event.enabled);
+        // 本人回合内取消托管时刷新倒计时，避免立刻被超时再次踢回托管
+        if (
+          !seat.autoPlay &&
+          room.status === 'PLAYING' &&
+          room.currentTurnSeat === seat.seatIndex
+        ) {
+          room.turnDeadline = ts + room.config.turnTimeoutSec * 1000;
+        }
         room.version += 1;
         room.updatedAt = ts;
         await tx.collection('rooms').doc(roomId).set({ data: stripId(room) });

@@ -18,19 +18,21 @@ import { getAvatarMeta, type TeaAvatarMeta } from '../../utils/profile';
 import { computeOpponentSeats, type PositionedSeat } from '../../utils/seatLayout';
 
 interface SeatCardView extends PositionedSeat {
+  seatIndex: number;
   isTurn: boolean;
   isDealer: boolean;
   emoteText: string;
 }
 
 interface TableCardView {
+  id: string;
   card: Card;
   asRankLabel: string;
 }
 
 Page({
   data: {
-    statusBarHeight: 24,
+    topSafePx: 88,
     mode: 'LOCAL' as 'LOCAL' | 'CLOUD',
     roomCode: '',
     roundNumber: 1,
@@ -49,6 +51,7 @@ Page({
 
     // 中央出牌台
     lastPlayCards: [] as TableCardView[],
+    playedOverlapRpx: -28,
     lastPlayOwner: '',
     lastPlayLabel: '',
     isRoundLead: true,
@@ -75,6 +78,7 @@ Page({
     // 弹层状态
     showEmotePanel: false,
     showScoreDrawer: false,
+    showRulesModal: false,
     emotePresets: EMOTE_PRESETS,
     scoreboard: [] as Array<SeatInfo & { avatar: TeaAvatarMeta }>,
     showSettlement: false,
@@ -93,11 +97,18 @@ Page({
   _cachedHints: [] as HintCandidate[],
   _hintCursor: 0,
   _submitting: false,
+  _exited: false,
 
   onLoad() {
     try {
       const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
-      this.setData({ statusBarHeight: info.statusBarHeight || 24 });
+      const statusBar = info.statusBarHeight || 24;
+      const menuRect = wx.getMenuButtonBoundingClientRect
+        ? wx.getMenuButtonBoundingClientRect()
+        : null;
+      // 避开微信原生右上角胶囊，确保顶部全宽状态条与按钮绝不被遮挡
+      const topSafePx = menuRect && menuRect.bottom > 0 ? menuRect.bottom + 6 : statusBar + 48;
+      this.setData({ topSafePx });
     } catch {
       // 忽略
     }
@@ -114,6 +125,13 @@ Page({
     this.startCountdownLoop();
   },
 
+  onShow() {
+    const svc = getActiveRoomService();
+    if (svc && svc.refresh) {
+      svc.refresh().catch(() => {});
+    }
+  },
+
   onUnload() {
     if (this._unsub) {
       this._unsub();
@@ -126,6 +144,14 @@ Page({
     if (this._emoteClearTimer) {
       clearTimeout(this._emoteClearTimer);
       this._emoteClearTimer = null;
+    }
+    // 防止安卓返回键/iOS侧滑返回时泄露定时器与云监听
+    if (!this._exited) {
+      const svc = getActiveRoomService();
+      if (svc) {
+        svc.leaveRoom().catch(() => {});
+        setActiveRoomService(null);
+      }
     }
   },
 
@@ -201,6 +227,7 @@ Page({
       }
       for (const card of room.lastPlay.cards) {
         lastPlayCards.push({
+          id: card.id,
           card,
           asRankLabel: bindingMap.get(card.id) || '',
         });
@@ -209,6 +236,9 @@ Page({
       lastPlayOwner = ownerSeat ? ownerSeat.nickName : '';
       lastPlayLabel = room.lastPlay.option.label;
     }
+    // 依据牌张数动态收紧中央出牌重叠间距，避免 6–12 张长顺子/连对遮挡左右对手席
+    const playedOverlapRpx =
+      lastPlayCards.length <= 4 ? -26 : lastPlayCards.length <= 6 ? -44 : -54;
 
     const mySeatRaw = room.seats[mySeatIndex];
     const mySeat = mySeatRaw
@@ -236,6 +266,7 @@ Page({
       jokerBombCount: room.jokerBombCount,
       deckCount: room.deckCount,
       lastPlayCards,
+      playedOverlapRpx,
       lastPlayOwner,
       lastPlayLabel,
       isRoundLead: !room.lastPlay,
@@ -266,6 +297,7 @@ Page({
     for (const p of opponents) {
       const view: SeatCardView = {
         ...p,
+        seatIndex: p.seat.seatIndex,
         isTurn: room.status === 'PLAYING' && room.currentTurnSeat === p.seat.seatIndex,
         isDealer: room.dealerSeat === p.seat.seatIndex,
         emoteText: this._activeEmoteSeat === p.seat.seatIndex ? this._activeEmoteText : '',
@@ -351,10 +383,19 @@ Page({
     const chosen = hand.filter((c) => idSet.has(c.id));
     const options = resolveValidPlays(chosen, room.lastPlay, hand.length);
     const isMyTurn = room.status === 'PLAYING' && room.currentTurnSeat === this.data.mySeatIndex;
+    // 若玩家刚刚手动切换过赖子牌型意图，且在最新合法选项中仍然有效，则保留该选择不被表情等更新重置
+    const prevActive = this.data.validOptions[this.data.activeOptionIndex];
+    let preservedIdx = 0;
+    if (prevActive && options.length > 0) {
+      const found = options.findIndex(
+        (o) => o.type === prevActive.type && o.primaryRank === prevActive.primaryRank
+      );
+      if (found >= 0) preservedIdx = found;
+    }
     this.setData({
       validOptions: options,
-      activeOptionIndex: 0,
-      activeOptionLabel: options.length > 0 ? options[0].label : '',
+      activeOptionIndex: preservedIdx,
+      activeOptionLabel: options.length > 0 ? options[preservedIdx].label : '',
       canSwitchOption: options.length >= 2,
       canPlaySelected: isMyTurn && options.length > 0,
     });
@@ -481,6 +522,18 @@ Page({
     this.setData({ showScoreDrawer: !this.data.showScoreDrawer });
   },
 
+  onToggleRulesModal() {
+    this.setData({ showRulesModal: !this.data.showRulesModal });
+  },
+
+  onCopyRoomCode() {
+    if (this.data.mode !== 'CLOUD' || !this.data.roomCode) return;
+    wx.setClipboardData({
+      data: this.data.roomCode,
+      success: () => wx.showToast({ title: '房号已复制', icon: 'none' }),
+    });
+  },
+
   async onSendEmote(e: WechatMiniprogram.BaseEvent) {
     const svc = getActiveRoomService();
     if (!svc) return;
@@ -528,6 +581,7 @@ Page({
   },
 
   async doExitRoom() {
+    this._exited = true;
     const svc = getActiveRoomService();
     if (svc) {
       await svc.leaveRoom();

@@ -288,7 +288,7 @@ export function applyPlay(
         lastActionText: matched.label,
       };
     }
-    return { ...seat };
+    return { ...seat, lastActionText: '' };
   });
 
   const nextVersion = room.version + 1;

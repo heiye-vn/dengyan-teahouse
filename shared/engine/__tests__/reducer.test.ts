@@ -201,6 +201,29 @@ describe('reducer module', () => {
     expect(state.room.deckCount).toBe(0);
   });
 
+  it('clears stale lastActionText from other seats when a new play is made (Review I4)', () => {
+    const room = makeRoom(3);
+    const base = startRound(room, () => 0.5, 1000);
+    base.hands = {
+      0: [c(3), c(9), c(10)],
+      1: [c(7), c(8), c(11)],
+      2: [c(4), c(12), c(13)],
+    };
+    base.room.seats.forEach((s, i) => {
+      s.cardCount = base.hands[i].length;
+    });
+
+    let state = applyPlay(base.room, base.secrets, base.hands, 0, [base.hands[0][0].id], undefined, 2000);
+    state = applyPass(state.room, state.secrets, state.hands, 1, 2100);
+    expect(state.room.seats[1].lastActionText).toBe('过');
+
+    // Seat 2 plays 4 -> seat 1's stale '过' must be cleared
+    state = applyPlay(state.room, state.secrets, state.hands, 2, [state.hands[2][0].id], undefined, 2200);
+    expect(state.room.seats[1].lastActionText).toBe('');
+    expect(state.room.seats[0].lastActionText).toBe('');
+    expect(state.room.seats[2].lastActionText).toContain('4');
+  });
+
   it('computes zero-sum scores with bomb multipliers, personal spring, cap, and next dealer rotation', () => {
     const room = makeRoom(3, { baseScore: 1, maxMultiplier: 32 });
     const base = startRound(room, () => 0.5, 1000);

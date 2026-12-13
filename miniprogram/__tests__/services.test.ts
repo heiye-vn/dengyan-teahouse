@@ -102,4 +102,22 @@ describe('miniprogram config, layout & local service', () => {
     unsub();
     service.dispose();
   });
+
+  it('refreshes turnDeadline when cancelling autoPlay on own turn in LocalRoomService (Review I5)', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(10000);
+
+    const service = LocalRoomService.createQuickMatch(
+      { nickName: '老大', avatarId: 'tea_01' },
+      { maxPlayers: 2, turnTimeoutSec: 25 }
+    );
+    await service.startGame();
+    await service.toggleAutoPlay(true);
+
+    vi.setSystemTime(34000); // near deadline
+    await service.toggleAutoPlay(false);
+    const snap = service.getSnapshot();
+    expect(snap.room.turnDeadline).toBe(34000 + 25000);
+    service.dispose();
+  });
 });

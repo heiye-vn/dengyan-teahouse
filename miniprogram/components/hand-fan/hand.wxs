@@ -75,8 +75,15 @@ function onTouchEnd(event, ownerInstance) {
   ownerInstance.callMethod('commitSweep', { start: lo, end: hi });
 }
 
+function onTouchCancel(event, ownerInstance) {
+  clearSweepHighlight(ownerInstance);
+  startIdx = -1;
+  currentIdx = -1;
+}
+
 module.exports = {
   onTouchStart: onTouchStart,
   onTouchMove: onTouchMove,
   onTouchEnd: onTouchEnd,
+  onTouchCancel: onTouchCancel,
 };

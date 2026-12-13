@@ -61,4 +61,52 @@ describe('miniprogram project integrity smoke tests', () => {
       expect(typeof cfEngine[fn]).toBe('function');
     }
   });
+
+  it('enforces WeChat WXML/WXS/CloudBase runtime invariants (Review C1, C3, C4, I7)', () => {
+    // C3: No nested dot-path wx:key anywhere in miniprogram WXML
+    const collectWxml = (dir: string): string[] => {
+      const files: string[] = [];
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) files.push(...collectWxml(full));
+        else if (entry.name.endsWith('.wxml')) files.push(full);
+      }
+      return files;
+    };
+    for (const wxmlPath of collectWxml(mpDir)) {
+      const content = fs.readFileSync(wxmlPath, 'utf8');
+      expect(
+        content,
+        `nested dot-path wx:key found in ${path.relative(mpDir, wxmlPath)}`
+      ).not.toMatch(/wx:key="[^"]+\.[^"]+"/);
+    }
+
+    // C1: cloudRoomService player_hands query/watch must include _openid predicate
+    const cloudSvcSrc = fs.readFileSync(
+      path.join(mpDir, 'services/cloudRoomService.ts'),
+      'utf8'
+    );
+    expect(cloudSvcSrc).toContain('_openid: this.myOpenId');
+    expect(cloudSvcSrc).toMatch(/collection\(['"]player_hands['"]\)[\s\S]*?\.where\(this\.getHandQueryFilter\(\)\)/);
+
+    // C4: custom-nav pages account for WeChat menu button bounding rect
+    for (const p of ['pages/home/index.ts', 'pages/table/index.ts']) {
+      const src = fs.readFileSync(path.join(mpDir, p), 'utf8');
+      expect(src, `${p} must query getMenuButtonBoundingClientRect`).toContain(
+        'getMenuButtonBoundingClientRect'
+      );
+    }
+
+    // I7: hand-fan uses dedicated onTouchCancel and fx-canvas guards async token
+    const handWxml = fs.readFileSync(
+      path.join(mpDir, 'components/hand-fan/index.wxml'),
+      'utf8'
+    );
+    expect(handWxml).toContain('onTouchCancel');
+    const fxTs = fs.readFileSync(
+      path.join(mpDir, 'components/fx-canvas/index.ts'),
+      'utf8'
+    );
+    expect(fxTs).toContain('_playToken');
+  });
 });

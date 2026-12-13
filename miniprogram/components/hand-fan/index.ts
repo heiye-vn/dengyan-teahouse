@@ -2,6 +2,7 @@ import type { Card } from '../../engine/index';
 import { audioManager } from '../../utils/audio';
 
 interface HandSlotItem {
+  id: string;
   card: Card;
   selected: boolean;
   leftRpx: number;
@@ -35,13 +36,15 @@ Component({
 
       const cardWidthRpx = 124;
       const maxBarWidthRpx = 706;
+      const minStepRpx = count > 16 ? 20 : 32;
       const stepRpx =
         count <= 1
           ? cardWidthRpx
-          : Math.min(72, Math.max(34, Math.floor((maxBarWidthRpx - cardWidthRpx) / (count - 1))));
+          : Math.min(72, Math.max(minStepRpx, Math.floor((maxBarWidthRpx - cardWidthRpx) / (count - 1))));
       const totalWidthRpx = count === 0 ? 0 : (count - 1) * stepRpx + cardWidthRpx;
 
       const slots: HandSlotItem[] = list.map((card, index) => ({
+        id: card.id,
         card,
         selected: selectedSet.has(card.id),
         leftRpx: index * stepRpx,

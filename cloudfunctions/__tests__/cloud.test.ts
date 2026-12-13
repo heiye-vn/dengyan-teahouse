@@ -259,4 +259,57 @@ describe('cloud functions (roomManager & gameAction)', () => {
     expect(aiStep2.ok).toBe(true);
     expect(aiStep2.noop).toBe(true);
   });
+
+  it('remaps winnerSeat & dealerSeat when leaving during ROUND_OVER and refreshes deadline on cancel autoPlay (Review C5, I5)', async () => {
+    const { db, store } = createMockDb();
+    let currentTime = 5000;
+    const now = () => currentTime;
+
+    const { roomId, roomCode } = await handleRoomManager(
+      {
+        action: 'createRoom',
+        config: { maxPlayers: 3, turnTimeoutSec: 25 },
+        profile: { nickName: '房主', avatarId: 'tea_01' },
+      },
+      { openid: 'openid_0', db, now }
+    );
+    await handleRoomManager(
+      { action: 'joinRoom', roomCode, profile: { nickName: '玩家1', avatarId: 'tea_02' } },
+      { openid: 'openid_1', db, now }
+    );
+    await handleRoomManager(
+      { action: 'joinRoom', roomCode, profile: { nickName: '玩家2', avatarId: 'tea_03' } },
+      { openid: 'openid_2', db, now }
+    );
+    await handleRoomManager({ action: 'toggleReady', roomId, ready: true }, { openid: 'openid_1', db, now });
+    await handleRoomManager({ action: 'toggleReady', roomId, ready: true }, { openid: 'openid_2', db, now });
+
+    await handleGameAction({ action: 'START_GAME', roomId }, { openid: 'openid_0', db, now });
+
+    // Simulate seat 0 autoPlay with expired deadline, then cancel autoPlay -> turnDeadline must refresh (I5)
+    const roomDoc = store.get('rooms')!.get(roomId)! as Record<string, unknown>;
+    (roomDoc.seats as Array<{ autoPlay: boolean }>)[0].autoPlay = true;
+    roomDoc.turnDeadline = 1000; // already expired
+    currentTime = 20000;
+
+    const cancelRes = await handleGameAction(
+      { action: 'TOGGLE_AUTO_PLAY', roomId, enabled: false },
+      { openid: 'openid_0', db, now }
+    );
+    expect(cancelRes.ok).toBe(true);
+    const afterCancel = store.get('rooms')!.get(roomId)!;
+    expect(afterCancel.turnDeadline).toBe(20000 + 25000);
+
+    // Simulate ROUND_OVER where seat 2 (openid_2) won, then seat 0 leaves -> winnerSeat must remap 2 -> 1 (C5)
+    const r = store.get('rooms')!.get(roomId)!;
+    r.status = 'ROUND_OVER';
+    r.winnerSeat = 2;
+    r.dealerSeat = 2;
+    await handleRoomManager({ action: 'leaveRoom', roomId }, { openid: 'openid_0', db, now });
+
+    const afterLeave = store.get('rooms')!.get(roomId)!;
+    expect((afterLeave.seats as Array<{ openid: string }>)[1].openid).toBe('openid_2');
+    expect(afterLeave.winnerSeat).toBe(1);
+    expect(afterLeave.dealerSeat).toBe(1);
+  });
 });

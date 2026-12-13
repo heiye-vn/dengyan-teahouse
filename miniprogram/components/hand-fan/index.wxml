@@ -11,11 +11,11 @@
     catchtouchstart="{{handWxs.onTouchStart}}"
     catchtouchmove="{{handWxs.onTouchMove}}"
     catchtouchend="{{handWxs.onTouchEnd}}"
-    catchtouchcancel="{{handWxs.onTouchEnd}}"
+    catchtouchcancel="{{handWxs.onTouchCancel}}"
   >
     <view
       wx:for="{{slots}}"
-      wx:key="card.id"
+      wx:key="id"
       class="hand-slot"
       style="left: {{item.leftRpx}}rpx; z-index: {{index + 1}};"
     >

@@ -1,4 +1,4 @@
-<view class="home-page teahouse-bg" style="padding-top: {{statusBarHeight + 16}}px;">
+<view class="home-page teahouse-bg" style="padding-top: {{topSafePx}}px;">
   <!-- 顶部茶客名帖栏 -->
   <view class="profile-bar" bindtap="openProfileModal">
     <view class="avatar-circle" style="background: {{currentAvatar.bgColor}}; color: {{currentAvatar.accentColor}};">
