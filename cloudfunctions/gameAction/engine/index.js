@@ -22,12 +22,25 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 var index_exports = {};
 __export(index_exports, {
   DEFAULT_ROOM_CONFIG: () => DEFAULT_ROOM_CONFIG,
+  applyAiOrTimeoutStep: () => applyAiOrTimeoutStep,
+  applyPass: () => applyPass,
+  applyPlay: () => applyPlay,
+  canBeat: () => canBeat,
+  chooseAiMove: () => chooseAiMove,
+  chooseTimeoutMove: () => chooseTimeoutMove,
+  computeRoundSummary: () => computeRoundSummary,
   createDeck: () => createDeck,
+  createInitialRoom: () => createInitialRoom,
   dealOpeningHands: () => dealOpeningHands,
+  enumeratePatterns: () => enumeratePatterns,
+  getHints: () => getHints,
   isJoker: () => isJoker,
+  matchPlayOption: () => matchPlayOption,
   rankLabel: () => rankLabel,
+  resolveValidPlays: () => resolveValidPlays,
   shuffleDeck: () => shuffleDeck,
-  sortHand: () => sortHand
+  sortHand: () => sortHand,
+  startRound: () => startRound
 });
 module.exports = __toCommonJS(index_exports);
 
@@ -149,13 +162,1019 @@ function dealOpeningHands(deck, playerCount, dealerSeat) {
   const remainingDeck = deck.slice(cursor);
   return { hands, remainingDeck };
 }
+
+// shared/engine/validator.ts
+var LEAD_TYPE_PRIORITY = {
+  JOKER_BOMB: 6,
+  BOMB: 5,
+  CONSECUTIVE_PAIRS: 4,
+  STRAIGHT: 3,
+  PAIR: 2,
+  SINGLE: 1
+};
+function isValidRank(rank) {
+  return Number.isInteger(rank) && rank >= 3 && rank <= 17;
+}
+function formatWildcardSuffix(bindings) {
+  if (bindings.length === 0) return "";
+  const targets = bindings.map((b) => rankLabel(b.asRank)).join(",");
+  return ` (\u738B\u2192${targets})`;
+}
+function formatOptionLabel(type, primaryRank, resolvedRanks, bindings) {
+  const suffix = formatWildcardSuffix(bindings);
+  switch (type) {
+    case "SINGLE":
+      return `\u5355\u5F20 ${rankLabel(primaryRank)}`;
+    case "PAIR":
+      return `\u5BF9${rankLabel(primaryRank)}${suffix}`;
+    case "STRAIGHT":
+      return `\u987A\u5B50 ${rankLabel(resolvedRanks[0])}-${rankLabel(primaryRank)}${suffix}`;
+    case "CONSECUTIVE_PAIRS":
+      return `\u8FDE\u5BF9 ${rankLabel(resolvedRanks[0])}-${rankLabel(primaryRank)}${suffix}`;
+    case "BOMB":
+      return `${resolvedRanks.length}\u5F20\u70B8 ${rankLabel(primaryRank)}${suffix}`;
+    case "JOKER_BOMB":
+      return resolvedRanks.length === 2 ? "\u738B\u70B8" : `${resolvedRanks.length}\u738B\u70B8`;
+  }
+}
+function enumeratePatterns(cards, options = {}) {
+  if (cards.length === 0) return [];
+  const seenIds = /* @__PURE__ */ new Set();
+  for (const card of cards) {
+    if (!isValidRank(card.rank) || seenIds.has(card.id)) {
+      return [];
+    }
+    seenIds.add(card.id);
+  }
+  const jokers = cards.filter(isJoker);
+  const naturals = cards.filter((c) => !isJoker(c));
+  const total = cards.length;
+  const results = [];
+  if (naturals.length === 0) {
+    if (total === 1 && options.allowLoneJokerLead) {
+      const rank = jokers[0].rank;
+      results.push({
+        type: "SINGLE",
+        primaryRank: rank,
+        length: 1,
+        resolvedRanks: [rank],
+        wildcardBindings: [],
+        label: formatOptionLabel("SINGLE", rank, [rank], [])
+      });
+    } else if (total >= 2) {
+      const resolved = jokers.map((j) => j.rank).sort((a, b) => a - b);
+      results.push({
+        type: "JOKER_BOMB",
+        primaryRank: 17,
+        length: total,
+        resolvedRanks: resolved,
+        wildcardBindings: [],
+        label: formatOptionLabel("JOKER_BOMB", 17, resolved, [])
+      });
+    }
+    return results;
+  }
+  const rankCounts = /* @__PURE__ */ new Map();
+  for (const card of naturals) {
+    rankCounts.set(card.rank, (rankCounts.get(card.rank) ?? 0) + 1);
+  }
+  if (total === 1) {
+    const rank = naturals[0].rank;
+    results.push({
+      type: "SINGLE",
+      primaryRank: rank,
+      length: 1,
+      resolvedRanks: [rank],
+      wildcardBindings: [],
+      label: formatOptionLabel("SINGLE", rank, [rank], [])
+    });
+    return results;
+  }
+  if (total === 2 && rankCounts.size === 1) {
+    const rank = naturals[0].rank;
+    const bindings = jokers.map((j) => ({
+      cardId: j.id,
+      asRank: rank
+    }));
+    const resolved = [rank, rank];
+    results.push({
+      type: "PAIR",
+      primaryRank: rank,
+      length: 2,
+      resolvedRanks: resolved,
+      wildcardBindings: bindings,
+      label: formatOptionLabel("PAIR", rank, resolved, bindings)
+    });
+  }
+  if (total >= 3 && rankCounts.size === 1) {
+    const rank = naturals[0].rank;
+    const bindings = jokers.map((j) => ({
+      cardId: j.id,
+      asRank: rank
+    }));
+    const resolved = Array.from({ length: total }, () => rank);
+    results.push({
+      type: "BOMB",
+      primaryRank: rank,
+      length: total,
+      resolvedRanks: resolved,
+      wildcardBindings: bindings,
+      label: formatOptionLabel("BOMB", rank, resolved, bindings)
+    });
+  }
+  const hasTwo = rankCounts.has(15);
+  if (!hasTwo && total >= 3 && total <= 12) {
+    let maxNaturalCount = 0;
+    let minNaturalRank = 14;
+    let maxNaturalRank = 3;
+    for (const [r, cnt] of rankCounts.entries()) {
+      if (cnt > maxNaturalCount) maxNaturalCount = cnt;
+      if (r < minNaturalRank) minNaturalRank = r;
+      if (r > maxNaturalRank) maxNaturalRank = r;
+    }
+    if (maxNaturalCount === 1) {
+      const minStart = Math.max(3, maxNaturalRank - total + 1);
+      const maxStart = Math.min(14 - total + 1, minNaturalRank);
+      for (let start = maxStart; start >= minStart; start--) {
+        const end = start + total - 1;
+        const missingRanks = [];
+        const resolved = [];
+        for (let r = start; r <= end; r++) {
+          const rv = r;
+          resolved.push(rv);
+          if (!rankCounts.has(rv)) {
+            missingRanks.push(rv);
+          }
+        }
+        if (missingRanks.length === jokers.length) {
+          const bindings = jokers.map((j, idx) => ({
+            cardId: j.id,
+            asRank: missingRanks[idx]
+          }));
+          results.push({
+            type: "STRAIGHT",
+            primaryRank: end,
+            length: total,
+            resolvedRanks: resolved,
+            wildcardBindings: bindings,
+            label: formatOptionLabel("STRAIGHT", end, resolved, bindings)
+          });
+        }
+      }
+    }
+  }
+  if (!hasTwo && total >= 4 && total % 2 === 0) {
+    const pairCount = total / 2;
+    if (pairCount <= 12) {
+      let maxNaturalCount = 0;
+      let minNaturalRank = 14;
+      let maxNaturalRank = 3;
+      for (const [r, cnt] of rankCounts.entries()) {
+        if (cnt > maxNaturalCount) maxNaturalCount = cnt;
+        if (r < minNaturalRank) minNaturalRank = r;
+        if (r > maxNaturalRank) maxNaturalRank = r;
+      }
+      if (maxNaturalCount <= 2) {
+        const minStart = Math.max(3, maxNaturalRank - pairCount + 1);
+        const maxStart = Math.min(14 - pairCount + 1, minNaturalRank);
+        for (let start = maxStart; start >= minStart; start--) {
+          const end = start + pairCount - 1;
+          const missingRanks = [];
+          const resolved = [];
+          for (let r = start; r <= end; r++) {
+            const rv = r;
+            resolved.push(rv, rv);
+            const need = 2 - (rankCounts.get(rv) ?? 0);
+            for (let k = 0; k < need; k++) {
+              missingRanks.push(rv);
+            }
+          }
+          if (missingRanks.length === jokers.length) {
+            const bindings = jokers.map((j, idx) => ({
+              cardId: j.id,
+              asRank: missingRanks[idx]
+            }));
+            results.push({
+              type: "CONSECUTIVE_PAIRS",
+              primaryRank: end,
+              length: total,
+              resolvedRanks: resolved,
+              wildcardBindings: bindings,
+              label: formatOptionLabel("CONSECUTIVE_PAIRS", end, resolved, bindings)
+            });
+          }
+        }
+      }
+    }
+  }
+  results.sort((a, b) => {
+    if (LEAD_TYPE_PRIORITY[a.type] !== LEAD_TYPE_PRIORITY[b.type]) {
+      return LEAD_TYPE_PRIORITY[b.type] - LEAD_TYPE_PRIORITY[a.type];
+    }
+    return b.primaryRank - a.primaryRank;
+  });
+  return results;
+}
+function canBeat(candidate, lastPlay) {
+  if (!lastPlay) return true;
+  const target = lastPlay.option;
+  if (candidate.type === "JOKER_BOMB") {
+    if (target.type !== "JOKER_BOMB") return true;
+    return candidate.length > target.length;
+  }
+  if (target.type === "JOKER_BOMB") {
+    return false;
+  }
+  if (candidate.type === "BOMB") {
+    if (target.type !== "BOMB") return true;
+    if (candidate.length !== target.length) {
+      return candidate.length > target.length;
+    }
+    return candidate.primaryRank > target.primaryRank;
+  }
+  if (target.type === "BOMB") {
+    return false;
+  }
+  if (candidate.type !== target.type || candidate.length !== target.length) {
+    return false;
+  }
+  switch (candidate.type) {
+    case "SINGLE":
+    case "PAIR": {
+      if (candidate.primaryRank >= 16) return false;
+      if (target.primaryRank >= 15) return false;
+      if (candidate.primaryRank === 15) return true;
+      return candidate.primaryRank === target.primaryRank + 1;
+    }
+    case "STRAIGHT":
+    case "CONSECUTIVE_PAIRS": {
+      return candidate.primaryRank === target.primaryRank + 1;
+    }
+    default:
+      return false;
+  }
+}
+function resolveValidPlays(cards, lastPlay, handSize) {
+  const allowLoneJokerLead = lastPlay === null && handSize === 1 && cards.length === 1;
+  const allPatterns = enumeratePatterns(cards, { allowLoneJokerLead });
+  if (!lastPlay) {
+    return allPatterns;
+  }
+  const valid = allPatterns.filter((opt) => canBeat(opt, lastPlay));
+  valid.sort((a, b) => {
+    const aSame = a.type === lastPlay.option.type ? 0 : a.type === "BOMB" ? 1 : 2;
+    const bSame = b.type === lastPlay.option.type ? 0 : b.type === "BOMB" ? 1 : 2;
+    if (aSame !== bSame) return aSame - bSame;
+    return b.primaryRank - a.primaryRank;
+  });
+  return valid;
+}
+function matchPlayOption(cards, lastPlay, handSize, preferred) {
+  const valid = resolveValidPlays(cards, lastPlay, handSize);
+  if (valid.length === 0) return null;
+  if (!preferred) return valid[0];
+  return valid.find(
+    (opt) => opt.type === preferred.type && opt.primaryRank === preferred.primaryRank
+  ) ?? null;
+}
+
+// shared/engine/hint.ts
+function groupByRank(cards) {
+  const byRank = /* @__PURE__ */ new Map();
+  const jokers = [];
+  for (const card of cards) {
+    if (isJoker(card)) {
+      jokers.push(card);
+    } else {
+      const list = byRank.get(card.rank);
+      if (list) list.push(card);
+      else byRank.set(card.rank, [card]);
+    }
+  }
+  jokers.sort((a, b) => a.rank - b.rank);
+  return { byRank, jokers };
+}
+function makeCandidate(cards, lastPlay, handSize, targetType, targetPrimaryRank) {
+  const valid = resolveValidPlays(cards, lastPlay, handSize);
+  const opt = targetType ? valid.find(
+    (o) => o.type === targetType && (targetPrimaryRank === void 0 || o.primaryRank === targetPrimaryRank)
+  ) : valid[0];
+  if (!opt) return null;
+  return {
+    cardIds: cards.map((c) => c.id),
+    cards,
+    option: opt,
+    wildcardUsed: cards.filter(isJoker).length
+  };
+}
+function collectBombCandidates(byRank, jokers, lastPlay, handSize) {
+  const out = [];
+  const sortedRanks = Array.from(byRank.keys()).sort((a, b) => a - b);
+  for (const rank of sortedRanks) {
+    const nat = byRank.get(rank);
+    const minTotal = Math.max(3, lastPlay?.option.type === "BOMB" ? lastPlay.option.length : 3);
+    const maxTotal = nat.length + jokers.length;
+    for (let total = minTotal; total <= maxTotal; total++) {
+      const useNat = Math.min(nat.length, total);
+      const useWild = total - useNat;
+      if (useNat < 1 || useWild > jokers.length) continue;
+      const cards = [...nat.slice(0, useNat), ...jokers.slice(0, useWild)];
+      const cand = makeCandidate(cards, lastPlay, handSize, "BOMB", rank);
+      if (cand) out.push(cand);
+    }
+  }
+  for (let count = 2; count <= jokers.length; count++) {
+    const cards = jokers.slice(0, count);
+    const cand = makeCandidate(cards, lastPlay, handSize, "JOKER_BOMB");
+    if (cand) out.push(cand);
+  }
+  return out;
+}
+function collectWindowStraight(start, length, byRank, jokers, lastPlay, handSize) {
+  const end = start + length - 1;
+  if (start < 3 || end > 14) return null;
+  const chosen = [];
+  let wildNeed = 0;
+  for (let r = start; r <= end; r++) {
+    const list = byRank.get(r);
+    if (list && list.length > 0) {
+      chosen.push(list[0]);
+    } else {
+      wildNeed++;
+    }
+  }
+  if (chosen.length === 0 || wildNeed > jokers.length) return null;
+  chosen.push(...jokers.slice(0, wildNeed));
+  return makeCandidate(chosen, lastPlay, handSize, "STRAIGHT", end);
+}
+function collectWindowConsecPairs(start, pairCount, byRank, jokers, lastPlay, handSize) {
+  const end = start + pairCount - 1;
+  if (start < 3 || end > 14) return null;
+  const chosen = [];
+  let wildNeed = 0;
+  for (let r = start; r <= end; r++) {
+    const list = byRank.get(r);
+    const have = list ? Math.min(2, list.length) : 0;
+    for (let k = 0; k < have; k++) {
+      chosen.push(list[k]);
+    }
+    wildNeed += 2 - have;
+  }
+  if (chosen.length === 0 || wildNeed > jokers.length) return null;
+  chosen.push(...jokers.slice(0, wildNeed));
+  return makeCandidate(chosen, lastPlay, handSize, "CONSECUTIVE_PAIRS", end);
+}
+function dedupeCandidates(candidates) {
+  const seen = /* @__PURE__ */ new Set();
+  const result = [];
+  for (const cand of candidates) {
+    const key = `${cand.option.type}|${cand.option.primaryRank}|${cand.option.length}|${cand.wildcardUsed}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push(cand);
+    }
+  }
+  return result;
+}
+function getHints(hand, lastPlay) {
+  if (hand.length === 0) return [];
+  const { byRank, jokers } = groupByRank(hand);
+  const handSize = hand.length;
+  const candidates = [];
+  const naturalBombRanks = /* @__PURE__ */ new Set();
+  for (const [r, list] of byRank.entries()) {
+    if (list.length >= 3) naturalBombRanks.add(r);
+  }
+  if (lastPlay) {
+    const target = lastPlay.option;
+    if (target.type === "SINGLE" && target.primaryRank < 15) {
+      const nextRank = target.primaryRank + 1;
+      if (nextRank <= 14 && byRank.has(nextRank)) {
+        const cand = makeCandidate([byRank.get(nextRank)[0]], lastPlay, handSize, "SINGLE");
+        if (cand) candidates.push(cand);
+      }
+      if (byRank.has(15)) {
+        const cand = makeCandidate([byRank.get(15)[0]], lastPlay, handSize, "SINGLE");
+        if (cand) candidates.push(cand);
+      }
+    } else if (target.type === "PAIR" && target.primaryRank < 15) {
+      const targetRanks = [];
+      if (target.primaryRank + 1 <= 14) targetRanks.push(target.primaryRank + 1);
+      targetRanks.push(15);
+      for (const r of targetRanks) {
+        const list = byRank.get(r);
+        if (!list || list.length === 0) continue;
+        if (list.length >= 2) {
+          const cand = makeCandidate(list.slice(0, 2), lastPlay, handSize, "PAIR", r);
+          if (cand) candidates.push(cand);
+        } else if (jokers.length >= 1) {
+          const cand = makeCandidate([list[0], jokers[0]], lastPlay, handSize, "PAIR", r);
+          if (cand) candidates.push(cand);
+        }
+      }
+    } else if (target.type === "STRAIGHT") {
+      const targetEnd = target.primaryRank + 1;
+      const start = targetEnd - target.length + 1;
+      const cand = collectWindowStraight(start, target.length, byRank, jokers, lastPlay, handSize);
+      if (cand) candidates.push(cand);
+    } else if (target.type === "CONSECUTIVE_PAIRS") {
+      const pairCount = target.length / 2;
+      const targetEnd = target.primaryRank + 1;
+      const start = targetEnd - pairCount + 1;
+      const cand = collectWindowConsecPairs(start, pairCount, byRank, jokers, lastPlay, handSize);
+      if (cand) candidates.push(cand);
+    }
+    candidates.push(...collectBombCandidates(byRank, jokers, lastPlay, handSize));
+    const unique2 = dedupeCandidates(candidates);
+    unique2.sort((a, b) => {
+      const aTier = a.option.type === "JOKER_BOMB" ? 2 : a.option.type === "BOMB" ? 1 : 0;
+      const bTier = b.option.type === "JOKER_BOMB" ? 2 : b.option.type === "BOMB" ? 1 : 0;
+      if (aTier !== bTier) return aTier - bTier;
+      if (aTier === 0) {
+        const aIsTwo = a.option.primaryRank === 15 ? 1 : 0;
+        const bIsTwo = b.option.primaryRank === 15 ? 1 : 0;
+        if (aIsTwo !== bIsTwo) return aIsTwo - bIsTwo;
+        if (a.wildcardUsed !== b.wildcardUsed) return a.wildcardUsed - b.wildcardUsed;
+        const aBreak = a.cards.some((c) => !isJoker(c) && naturalBombRanks.has(c.rank)) ? 1 : 0;
+        const bBreak = b.cards.some((c) => !isJoker(c) && naturalBombRanks.has(c.rank)) ? 1 : 0;
+        if (aBreak !== bBreak) return aBreak - bBreak;
+        return a.option.primaryRank - b.option.primaryRank;
+      }
+      if (a.option.length !== b.option.length) return a.option.length - b.option.length;
+      if (a.wildcardUsed !== b.wildcardUsed) return a.wildcardUsed - b.wildcardUsed;
+      return a.option.primaryRank - b.option.primaryRank;
+    });
+    return unique2;
+  }
+  const fullHandOpt = makeCandidate(hand, null, handSize);
+  if (fullHandOpt) {
+    candidates.push(fullHandOpt);
+  }
+  const maxStraightLen = Math.min(handSize, 12);
+  for (let len = maxStraightLen; len >= 3; len--) {
+    for (let start = 3; start <= 14 - len + 1; start++) {
+      const cand = collectWindowStraight(start, len, byRank, jokers, null, handSize);
+      if (cand) candidates.push(cand);
+    }
+  }
+  const maxPairs = Math.min(Math.floor(handSize / 2), 12);
+  for (let p = maxPairs; p >= 2; p--) {
+    for (let start = 3; start <= 14 - p + 1; start++) {
+      const cand = collectWindowConsecPairs(start, p, byRank, jokers, null, handSize);
+      if (cand) candidates.push(cand);
+    }
+  }
+  const sortedRanks = Array.from(byRank.keys()).sort((a, b) => a - b);
+  for (const r of sortedRanks) {
+    const list = byRank.get(r);
+    if (list.length >= 2) {
+      const cand = makeCandidate(list.slice(0, 2), null, handSize, "PAIR", r);
+      if (cand) candidates.push(cand);
+    } else if (jokers.length >= 1) {
+      const cand = makeCandidate([list[0], jokers[0]], null, handSize, "PAIR", r);
+      if (cand) candidates.push(cand);
+    }
+  }
+  for (const r of sortedRanks) {
+    const cand = makeCandidate([byRank.get(r)[0]], null, handSize, "SINGLE", r);
+    if (cand) candidates.push(cand);
+  }
+  if (handSize === 1 && jokers.length === 1) {
+    const cand = makeCandidate([jokers[0]], null, handSize, "SINGLE");
+    if (cand) candidates.push(cand);
+  }
+  candidates.push(...collectBombCandidates(byRank, jokers, null, handSize));
+  const unique = dedupeCandidates(candidates);
+  unique.sort((a, b) => {
+    const aWin = a.cards.length === handSize ? 0 : 1;
+    const bWin = b.cards.length === handSize ? 0 : 1;
+    if (aWin !== bWin) return aWin - bWin;
+    const aTier = a.option.type === "JOKER_BOMB" ? 2 : a.option.type === "BOMB" ? 1 : 0;
+    const bTier = b.option.type === "JOKER_BOMB" ? 2 : b.option.type === "BOMB" ? 1 : 0;
+    if (aTier !== bTier) return aTier - bTier;
+    if (aTier === 0) {
+      if (a.wildcardUsed !== b.wildcardUsed) return a.wildcardUsed - b.wildcardUsed;
+      const aBreak = a.cards.some((c) => !isJoker(c) && naturalBombRanks.has(c.rank)) ? 1 : 0;
+      const bBreak = b.cards.some((c) => !isJoker(c) && naturalBombRanks.has(c.rank)) ? 1 : 0;
+      if (aBreak !== bBreak) return aBreak - bBreak;
+      const aTwo = a.option.primaryRank === 15 ? 1 : 0;
+      const bTwo = b.option.primaryRank === 15 ? 1 : 0;
+      if (aTwo !== bTwo) return aTwo - bTwo;
+      if (a.cards.length !== b.cards.length) return b.cards.length - a.cards.length;
+      return a.option.primaryRank - b.option.primaryRank;
+    }
+    if (a.option.length !== b.option.length) return a.option.length - b.option.length;
+    if (a.wildcardUsed !== b.wildcardUsed) return a.wildcardUsed - b.wildcardUsed;
+    return a.option.primaryRank - b.option.primaryRank;
+  });
+  return unique;
+}
+
+// shared/engine/ai.ts
+function isBombType(type) {
+  return type === "BOMB" || type === "JOKER_BOMB";
+}
+function scoreFollowCandidate(cand, hand, lastPlay, context) {
+  const remainAfter = hand.length - cand.cards.length;
+  if (remainAfter === 0) return 1e4;
+  const urgent = context.opponentMinCards <= 2;
+  const critical = context.opponentMinCards === 1;
+  let score = 50;
+  const counts = /* @__PURE__ */ new Map();
+  for (const card of hand) {
+    if (!isJoker(card)) counts.set(card.rank, (counts.get(card.rank) ?? 0) + 1);
+  }
+  const breaksNaturalBomb = !isBombType(cand.option.type) && cand.cards.some((c) => !isJoker(c) && (counts.get(c.rank) ?? 0) >= 3);
+  if (breaksNaturalBomb) {
+    score -= urgent ? 25 : 70;
+  }
+  if (isBombType(cand.option.type)) {
+    const basePenalty = cand.option.type === "JOKER_BOMB" ? 95 : 75;
+    score -= basePenalty;
+    if (critical) score += 90;
+    else if (urgent) score += 65;
+    if (remainAfter === 1) score += 75;
+    if (lastPlay.option.type === "BOMB") score += urgent ? 30 : -15;
+    score -= cand.option.length * 4;
+    score -= cand.option.primaryRank;
+  } else {
+    score += 30;
+    if (cand.option.primaryRank === 15) {
+      score -= urgent ? 5 : 22;
+      if (lastPlay.option.primaryRank >= 12) score += 15;
+    }
+    if (cand.wildcardUsed > 0) {
+      score -= cand.wildcardUsed * (urgent ? 10 : 28);
+      if (cand.cards.length >= 3) score += 16;
+    }
+    score += cand.cards.length * 6;
+    score -= cand.option.primaryRank * 1.2;
+    if (urgent) score += 25;
+  }
+  return score;
+}
+function chooseAiMove(hand, lastPlay, context) {
+  const hints = getHints(hand, lastPlay);
+  if (hints.length === 0) {
+    return { action: "PASS" };
+  }
+  const winning = hints.find((h) => h.cards.length === hand.length);
+  if (winning) {
+    return { action: "PLAY", cardIds: winning.cardIds, option: winning.option };
+  }
+  if (!lastPlay) {
+    const best = hints[0];
+    return { action: "PLAY", cardIds: best.cardIds, option: best.option };
+  }
+  let bestCandidate = null;
+  let bestScore = 0;
+  for (const cand of hints) {
+    const s = scoreFollowCandidate(cand, hand, lastPlay, context);
+    if (s > bestScore) {
+      bestScore = s;
+      bestCandidate = cand;
+    }
+  }
+  if (!bestCandidate) {
+    return { action: "PASS" };
+  }
+  return {
+    action: "PLAY",
+    cardIds: bestCandidate.cardIds,
+    option: bestCandidate.option
+  };
+}
+function chooseTimeoutMove(hand, lastPlay) {
+  if (lastPlay) {
+    return { action: "PASS" };
+  }
+  const hints = getHints(hand, null);
+  if (hints.length === 0) {
+    return { action: "PASS" };
+  }
+  const nonBomb = hints.find((h) => !isBombType(h.option.type) && h.wildcardUsed === 0);
+  const chosen = nonBomb ?? hints[0];
+  return {
+    action: "PLAY",
+    cardIds: chosen.cardIds,
+    option: chosen.option
+  };
+}
+
+// shared/engine/reducer.ts
+function cloneHands(hands) {
+  const copy = {};
+  for (const key of Object.keys(hands)) {
+    const idx = Number(key);
+    copy[idx] = hands[idx].slice();
+  }
+  return copy;
+}
+function extractAiHands(seats, hands) {
+  const aiHands = {};
+  for (const seat of seats) {
+    if (seat.type === "AI") {
+      aiHands[seat.seatIndex] = (hands[seat.seatIndex] ?? []).slice();
+    }
+  }
+  return aiHands;
+}
+function createInitialRoom(roomId, roomCode, hostSeat, config, now = Date.now()) {
+  const maxPlayers = Math.min(8, Math.max(2, config?.maxPlayers ?? DEFAULT_ROOM_CONFIG.maxPlayers));
+  const defaultDeckCount = maxPlayers >= 7 ? 2 : 1;
+  const mergedConfig = {
+    ...DEFAULT_ROOM_CONFIG,
+    ...config,
+    maxPlayers,
+    deckCount: config?.deckCount ?? defaultDeckCount
+  };
+  return {
+    roomId,
+    roomCode,
+    hostOpenId: hostSeat.openid,
+    status: "WAITING",
+    config: mergedConfig,
+    seats: [{ ...hostSeat, seatIndex: 0, ready: true }],
+    roundNumber: 0,
+    dealerSeat: 0,
+    deckCount: 0,
+    currentTurnSeat: 0,
+    turnSeq: 0,
+    turnDeadline: 0,
+    lastPlay: null,
+    passCount: 0,
+    multiplier: 1,
+    bombCount: 0,
+    jokerBombCount: 0,
+    winnerSeat: null,
+    roundSummary: [],
+    lastEmote: null,
+    version: 1,
+    updatedAt: now
+  };
+}
+function startRound(room, rng = Math.random, now = Date.now()) {
+  const playerCount = room.seats.length;
+  if (playerCount < 2 || playerCount > 8) {
+    throw new Error(`\u5F00\u5C40\u4EBA\u6570\u987B\u5728 2\u20138 \u4EBA\u4E4B\u95F4\uFF0C\u5F53\u524D\u4E3A ${playerCount} \u4EBA`);
+  }
+  const dealerSeat = room.winnerSeat !== null && room.winnerSeat >= 0 && room.winnerSeat < playerCount ? room.winnerSeat : room.dealerSeat >= 0 && room.dealerSeat < playerCount ? room.dealerSeat : 0;
+  const fullDeck = shuffleDeck(createDeck(room.config.deckCount), rng);
+  const { hands: dealtHands, remainingDeck } = dealOpeningHands(fullDeck, playerCount, dealerSeat);
+  const hands = {};
+  const nextSeats = room.seats.map((seat, idx) => {
+    hands[idx] = dealtHands[idx];
+    return {
+      ...seat,
+      seatIndex: idx,
+      autoPlay: false,
+      cardCount: dealtHands[idx].length,
+      playCount: 0,
+      lastActionText: idx === dealerSeat ? "\u5E84\u5BB6\u5148\u624B" : ""
+    };
+  });
+  const nextVersion = room.version + 1;
+  const nextRoom = {
+    ...room,
+    status: "PLAYING",
+    seats: nextSeats,
+    roundNumber: room.roundNumber + 1,
+    dealerSeat,
+    deckCount: remainingDeck.length,
+    currentTurnSeat: dealerSeat,
+    turnSeq: room.turnSeq + 1,
+    turnDeadline: now + room.config.turnTimeoutSec * 1e3,
+    lastPlay: null,
+    passCount: 0,
+    multiplier: 1,
+    bombCount: 0,
+    jokerBombCount: 0,
+    winnerSeat: null,
+    roundSummary: [],
+    version: nextVersion,
+    updatedAt: now
+  };
+  const secrets = {
+    roomId: room.roomId,
+    deck: remainingDeck,
+    aiHands: extractAiHands(nextSeats, hands),
+    version: nextVersion,
+    updatedAt: now
+  };
+  return { room: nextRoom, secrets, hands, event: "STARTED" };
+}
+function computeRoundSummary(room, hands, winnerSeat) {
+  const { baseScore, maxMultiplier } = room.config;
+  const globalMultiplier = room.multiplier;
+  let totalWinPoints = 0;
+  const rawLosses = /* @__PURE__ */ new Map();
+  for (const seat of room.seats) {
+    if (seat.seatIndex === winnerSeat) continue;
+    const remain = (hands[seat.seatIndex] ?? []).length;
+    const isSpring = seat.playCount === 0;
+    const rawMult = globalMultiplier * (isSpring ? 2 : 1);
+    const effMult = maxMultiplier > 0 ? Math.min(maxMultiplier, rawMult) : rawMult;
+    const loss = baseScore * remain * effMult;
+    totalWinPoints += loss;
+    rawLosses.set(seat.seatIndex, { loss, isSpring, effMult, remain });
+  }
+  const updatedSeats = [];
+  const summary = [];
+  for (const seat of room.seats) {
+    if (seat.seatIndex === winnerSeat) {
+      const totalScore = seat.totalScore + totalWinPoints;
+      updatedSeats.push({
+        ...seat,
+        cardCount: 0,
+        lastActionText: "\u80DC\u51FA",
+        totalScore
+      });
+      summary.push({
+        seatIndex: seat.seatIndex,
+        nickName: seat.nickName,
+        avatarId: seat.avatarId,
+        isWinner: true,
+        remainingCards: 0,
+        isSpring: false,
+        effectiveMultiplier: maxMultiplier > 0 ? Math.min(maxMultiplier, globalMultiplier) : globalMultiplier,
+        scoreDelta: totalWinPoints,
+        totalScore
+      });
+    } else {
+      const info = rawLosses.get(seat.seatIndex);
+      const scoreDelta = -info.loss;
+      const totalScore = seat.totalScore + scoreDelta;
+      updatedSeats.push({
+        ...seat,
+        cardCount: info.remain,
+        totalScore
+      });
+      summary.push({
+        seatIndex: seat.seatIndex,
+        nickName: seat.nickName,
+        avatarId: seat.avatarId,
+        isWinner: false,
+        remainingCards: info.remain,
+        isSpring: info.isSpring,
+        effectiveMultiplier: info.effMult,
+        scoreDelta,
+        totalScore
+      });
+    }
+  }
+  summary.sort((a, b) => {
+    if (a.isWinner !== b.isWinner) return a.isWinner ? -1 : 1;
+    return b.scoreDelta - a.scoreDelta;
+  });
+  return { summary, updatedSeats };
+}
+function applyPlay(room, secrets, hands, seatIndex, cardIds, preferred, now = Date.now()) {
+  if (room.status !== "PLAYING") {
+    throw new Error("\u5F53\u524D\u4E0D\u5728\u5BF9\u5C40\u4E2D\uFF0C\u65E0\u6CD5\u51FA\u724C");
+  }
+  if (room.currentTurnSeat !== seatIndex) {
+    throw new Error("\u5C1A\u672A\u8F6E\u5230\u8BE5\u73A9\u5BB6\u884C\u52A8");
+  }
+  if (!Array.isArray(cardIds) || cardIds.length === 0) {
+    throw new Error("\u8BF7\u9009\u62E9\u8981\u6253\u51FA\u7684\u624B\u724C");
+  }
+  const uniqueIds = new Set(cardIds);
+  if (uniqueIds.size !== cardIds.length) {
+    throw new Error("\u63D0\u4EA4\u7684\u724C\u5B58\u5728\u91CD\u590D ID");
+  }
+  const playerHand = hands[seatIndex] ?? [];
+  const cardMap = new Map(playerHand.map((card) => [card.id, card]));
+  const playedCards = [];
+  for (const id of cardIds) {
+    const found = cardMap.get(id);
+    if (!found) {
+      throw new Error(`\u6240\u9009\u724C ${id} \u4E0D\u5728\u624B\u724C\u4E2D`);
+    }
+    playedCards.push(found);
+  }
+  const matched = matchPlayOption(playedCards, room.lastPlay, playerHand.length, preferred);
+  if (!matched) {
+    throw new Error("\u6240\u9009\u724C\u578B\u4E0D\u5408\u6CD5\u6216\u65E0\u6CD5\u538B\u5236\u684C\u9762\u724C\u578B");
+  }
+  const nextHands = cloneHands(hands);
+  const remainingHand = playerHand.filter((c) => !uniqueIds.has(c.id));
+  nextHands[seatIndex] = remainingHand;
+  const isBomb = matched.type === "BOMB";
+  const isJokerBomb = matched.type === "JOKER_BOMB";
+  const nextMultiplier = isBomb || isJokerBomb ? room.multiplier * 2 : room.multiplier;
+  const nextBombCount = room.bombCount + (isBomb ? 1 : 0);
+  const nextJokerBombCount = room.jokerBombCount + (isJokerBomb ? 1 : 0);
+  const nextSeats = room.seats.map((seat) => {
+    if (seat.seatIndex === seatIndex) {
+      return {
+        ...seat,
+        cardCount: remainingHand.length,
+        playCount: seat.playCount + 1,
+        lastActionText: matched.label
+      };
+    }
+    return { ...seat };
+  });
+  const nextVersion = room.version + 1;
+  const lastPlay = {
+    seatIndex,
+    option: matched,
+    cards: playedCards
+  };
+  if (remainingHand.length === 0) {
+    const intermediateRoom = {
+      ...room,
+      seats: nextSeats,
+      lastPlay,
+      passCount: 0,
+      multiplier: nextMultiplier,
+      bombCount: nextBombCount,
+      jokerBombCount: nextJokerBombCount
+    };
+    const { summary, updatedSeats } = computeRoundSummary(intermediateRoom, nextHands, seatIndex);
+    const finishedRoom = {
+      ...intermediateRoom,
+      status: "ROUND_OVER",
+      seats: updatedSeats,
+      winnerSeat: seatIndex,
+      roundSummary: summary,
+      turnSeq: room.turnSeq + 1,
+      turnDeadline: 0,
+      version: nextVersion,
+      updatedAt: now
+    };
+    const nextSecrets2 = {
+      ...secrets,
+      aiHands: extractAiHands(updatedSeats, nextHands),
+      version: nextVersion,
+      updatedAt: now
+    };
+    return { room: finishedRoom, secrets: nextSecrets2, hands: nextHands, event: "ROUND_OVER" };
+  }
+  const nextTurnSeat = (seatIndex + 1) % room.seats.length;
+  const nextRoom = {
+    ...room,
+    seats: nextSeats,
+    currentTurnSeat: nextTurnSeat,
+    turnSeq: room.turnSeq + 1,
+    turnDeadline: now + room.config.turnTimeoutSec * 1e3,
+    lastPlay,
+    passCount: 0,
+    multiplier: nextMultiplier,
+    bombCount: nextBombCount,
+    jokerBombCount: nextJokerBombCount,
+    version: nextVersion,
+    updatedAt: now
+  };
+  const nextSecrets = {
+    ...secrets,
+    aiHands: extractAiHands(nextSeats, nextHands),
+    version: nextVersion,
+    updatedAt: now
+  };
+  return { room: nextRoom, secrets: nextSecrets, hands: nextHands, event: "PLAYED" };
+}
+function applyPass(room, secrets, hands, seatIndex, now = Date.now()) {
+  if (room.status !== "PLAYING") {
+    throw new Error("\u5F53\u524D\u4E0D\u5728\u5BF9\u5C40\u4E2D\uFF0C\u65E0\u6CD5\u8FC7\u724C");
+  }
+  if (room.currentTurnSeat !== seatIndex) {
+    throw new Error("\u5C1A\u672A\u8F6E\u5230\u8BE5\u73A9\u5BB6\u884C\u52A8");
+  }
+  if (!room.lastPlay) {
+    throw new Error("\u5148\u624B\u56DE\u5408\u5FC5\u987B\u51FA\u724C\uFF0C\u4E0D\u80FD\u8FC7\u724C");
+  }
+  const nextHands = cloneHands(hands);
+  const nextDeck = secrets.deck.slice();
+  const nextPassCount = room.passCount + 1;
+  const playerCount = room.seats.length;
+  const nextVersion = room.version + 1;
+  if (nextPassCount < playerCount - 1) {
+    const nextSeats2 = room.seats.map(
+      (seat) => seat.seatIndex === seatIndex ? { ...seat, lastActionText: "\u8FC7" } : { ...seat }
+    );
+    const nextTurnSeat = (seatIndex + 1) % playerCount;
+    const nextRoom2 = {
+      ...room,
+      seats: nextSeats2,
+      currentTurnSeat: nextTurnSeat,
+      turnSeq: room.turnSeq + 1,
+      turnDeadline: now + room.config.turnTimeoutSec * 1e3,
+      passCount: nextPassCount,
+      version: nextVersion,
+      updatedAt: now
+    };
+    const nextSecrets2 = {
+      ...secrets,
+      deck: nextDeck,
+      aiHands: extractAiHands(nextSeats2, nextHands),
+      version: nextVersion,
+      updatedAt: now
+    };
+    return { room: nextRoom2, secrets: nextSecrets2, hands: nextHands, event: "PASSED" };
+  }
+  const roundWinnerSeat = room.lastPlay.seatIndex;
+  const drewSeats = /* @__PURE__ */ new Set();
+  if (nextDeck.length > 0) {
+    if (room.config.drawMode === "WINNER_ONLY") {
+      const drawn = nextDeck.shift();
+      if (drawn) {
+        nextHands[roundWinnerSeat] = sortHand([...nextHands[roundWinnerSeat] ?? [], drawn], "desc");
+        drewSeats.add(roundWinnerSeat);
+      }
+    } else {
+      for (let offset = 0; offset < playerCount; offset++) {
+        if (nextDeck.length === 0) break;
+        const targetSeat = (roundWinnerSeat + offset) % playerCount;
+        const drawn = nextDeck.shift();
+        if (drawn) {
+          nextHands[targetSeat] = sortHand([...nextHands[targetSeat] ?? [], drawn], "desc");
+          drewSeats.add(targetSeat);
+        }
+      }
+    }
+  }
+  const nextSeats = room.seats.map((seat) => ({
+    ...seat,
+    cardCount: (nextHands[seat.seatIndex] ?? []).length,
+    lastActionText: seat.seatIndex === roundWinnerSeat ? drewSeats.has(seat.seatIndex) ? "\u64781\u5F20\xB7\u5148\u624B" : "\u5148\u624B\u51FA\u724C" : drewSeats.has(seat.seatIndex) ? "\u64781\u5F20" : ""
+  }));
+  const nextRoom = {
+    ...room,
+    seats: nextSeats,
+    deckCount: nextDeck.length,
+    currentTurnSeat: roundWinnerSeat,
+    turnSeq: room.turnSeq + 1,
+    turnDeadline: now + room.config.turnTimeoutSec * 1e3,
+    lastPlay: null,
+    passCount: 0,
+    version: nextVersion,
+    updatedAt: now
+  };
+  const nextSecrets = {
+    ...secrets,
+    deck: nextDeck,
+    aiHands: extractAiHands(nextSeats, nextHands),
+    version: nextVersion,
+    updatedAt: now
+  };
+  return { room: nextRoom, secrets: nextSecrets, hands: nextHands, event: "ROUND_CLEARED" };
+}
+function applyAiOrTimeoutStep(room, secrets, hands, mode, now = Date.now()) {
+  if (room.status !== "PLAYING") {
+    throw new Error("\u5F53\u524D\u4E0D\u5728\u5BF9\u5C40\u4E2D");
+  }
+  const seatIndex = room.currentTurnSeat;
+  const hand = hands[seatIndex] ?? [];
+  let workingRoom = room;
+  if (mode === "TIMEOUT") {
+    workingRoom = {
+      ...room,
+      seats: room.seats.map(
+        (s) => s.seatIndex === seatIndex ? { ...s, autoPlay: true } : { ...s }
+      )
+    };
+  }
+  const opponentMinCards = Math.min(
+    ...room.seats.filter((s) => s.seatIndex !== seatIndex).map((s) => s.cardCount)
+  );
+  const decision = mode === "TIMEOUT" ? chooseTimeoutMove(hand, workingRoom.lastPlay) : chooseAiMove(hand, workingRoom.lastPlay, {
+    opponentMinCards,
+    deckRemaining: workingRoom.deckCount
+  });
+  if (decision.action === "PASS") {
+    return applyPass(workingRoom, secrets, hands, seatIndex, now);
+  }
+  return applyPlay(
+    workingRoom,
+    secrets,
+    hands,
+    seatIndex,
+    decision.cardIds,
+    { type: decision.option.type, primaryRank: decision.option.primaryRank },
+    now
+  );
+}
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   DEFAULT_ROOM_CONFIG,
+  applyAiOrTimeoutStep,
+  applyPass,
+  applyPlay,
+  canBeat,
+  chooseAiMove,
+  chooseTimeoutMove,
+  computeRoundSummary,
   createDeck,
+  createInitialRoom,
   dealOpeningHands,
+  enumeratePatterns,
+  getHints,
   isJoker,
+  matchPlayOption,
   rankLabel,
+  resolveValidPlays,
   shuffleDeck,
-  sortHand
+  sortHand,
+  startRound
 });
