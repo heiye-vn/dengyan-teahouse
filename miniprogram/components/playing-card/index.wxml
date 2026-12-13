@@ -1,0 +1,24 @@
+<view class="card card--{{size}} {{selected ? 'card--selected' : ''}} {{highlighted ? 'card--highlighted' : ''}}">
+  <!-- 赖子变身角标 -->
+  <view wx:if="{{asRankLabel}}" class="wild-badge">变{{asRankLabel}}</view>
+
+  <!-- 大小王新中式篆印牌面 -->
+  <block wx:if="{{isJoker}}">
+    <view class="joker-corner {{colorClass}}">
+      <text class="joker-vert">{{isBigJoker ? '大' : '小'}}</text>
+      <text class="joker-vert">王</text>
+    </view>
+    <view class="joker-seal {{colorClass}}">
+      <text class="seal-char">{{isBigJoker ? '王' : '赖'}}</text>
+    </view>
+  </block>
+
+  <!-- 标准高对比大字牌面 -->
+  <block wx:else>
+    <view class="corner {{colorClass}}">
+      <text class="rank">{{rankText}}</text>
+      <text class="suit">{{suitGlyph}}</text>
+    </view>
+    <view class="center-watermark {{colorClass}}">{{suitGlyph}}</view>
+  </block>
+</view>

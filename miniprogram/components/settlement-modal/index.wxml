@@ -1,0 +1,45 @@
+<view wx:if="{{visible}}" class="modal-mask">
+  <view class="modal-card">
+    <!-- 顶部牌匾 -->
+    <view class="banner {{iWon ? 'banner--win' : 'banner--lose'}}">
+      <text class="banner-title">{{iWon ? '茶局大胜' : '本局收牌'}}</text>
+      <text class="banner-sub">第 {{roundNumber}} 局 · 全局 {{multiplier}} 倍 · 炸弹 {{bombCount}} / 王炸 {{jokerBombCount}}</text>
+    </view>
+
+    <!-- 结算明细与同桌累计总分榜 -->
+    <scroll-view scroll-y class="rows-scroll">
+      <view
+        wx:for="{{rows}}"
+        wx:key="seatIndex"
+        class="row {{item.isWinner ? 'row--winner' : ''}} {{item.isMe ? 'row--me' : ''}}"
+      >
+        <view class="avatar" style="background: {{item.bgColor}}; color: {{item.accentColor}};">
+          {{item.glyph}}
+        </view>
+        <view class="row-info">
+          <view class="name-line">
+            <text class="name">{{item.nickName}}</text>
+            <text wx:if="{{item.isWinner}}" class="tag tag--win">胜</text>
+            <text wx:if="{{item.isSpring}}" class="tag tag--spring">春天 ×2</text>
+          </view>
+          <text class="meta">
+            {{item.isWinner ? '清手获胜 · 下局坐庄' : '余 ' + item.remainingCards + ' 张 · ' + item.effectiveMultiplier + ' 倍'}}
+          </text>
+        </view>
+        <view class="score-col">
+          <text class="delta {{item.scoreDelta >= 0 ? 'delta--pos' : 'delta--neg'}}">
+            {{item.scoreDelta >= 0 ? '+' + item.scoreDelta : item.scoreDelta}}
+          </text>
+          <text class="total">累计 {{item.totalScore >= 0 ? '+' + item.totalScore : item.totalScore}}</text>
+        </view>
+      </view>
+    </scroll-view>
+
+    <!-- 底部操作区 -->
+    <view class="actions">
+      <button class="btn btn--ghost" bindtap="onExit">离开茶桌</button>
+      <button wx:if="{{isHost}}" class="btn btn--primary" bindtap="onNextRound">再来一局</button>
+      <view wx:else class="wait-host">等待房主开启下一局...</view>
+    </view>
+  </view>
+</view>

@@ -1,0 +1,6 @@
+{
+  "component": true,
+  "usingComponents": {
+    "playing-card": "../playing-card/index"
+  }
+}

@@ -1,0 +1,24 @@
+.hand-container {
+  width: 100%;
+  height: 220rpx;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  padding-bottom: 12rpx;
+}
+
+.hand-track {
+  position: relative;
+  height: 204rpx;
+}
+
+.hand-slot {
+  position: absolute;
+  bottom: 0;
+  transition: transform 90ms ease;
+}
+
+.hand-slot--sweeping {
+  transform: translateY(-16rpx);
+  filter: brightness(1.06);
+}

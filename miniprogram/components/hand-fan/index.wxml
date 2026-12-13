@@ -1,0 +1,25 @@
+<wxs src="./hand.wxs" module="handWxs" />
+
+<view class="hand-container">
+  <view
+    class="hand-track"
+    style="width: {{totalWidthRpx}}rpx;"
+    data-count="{{slots.length}}"
+    data-left="{{containerLeftPx}}"
+    data-step="{{stepPx}}"
+    data-cardwidth="{{cardWidthPx}}"
+    catchtouchstart="{{handWxs.onTouchStart}}"
+    catchtouchmove="{{handWxs.onTouchMove}}"
+    catchtouchend="{{handWxs.onTouchEnd}}"
+    catchtouchcancel="{{handWxs.onTouchEnd}}"
+  >
+    <view
+      wx:for="{{slots}}"
+      wx:key="card.id"
+      class="hand-slot"
+      style="left: {{item.leftRpx}}rpx; z-index: {{index + 1}};"
+    >
+      <playing-card card="{{item.card}}" size="lg" selected="{{item.selected}}" />
+    </view>
+  </view>
+</view>

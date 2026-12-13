@@ -1,0 +1,3 @@
+<view class="fx-layer {{active ? 'fx-layer--active' : ''}}">
+  <canvas wx:if="{{active}}" type="2d" id="fxCanvas" class="fx-canvas" />
+</view>

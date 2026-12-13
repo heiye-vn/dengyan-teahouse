@@ -1,0 +1,82 @@
+// 视图层 60fps 滑动连选：不经过逻辑层通讯，松手后一次性提交选中区间
+var startIdx = -1;
+var currentIdx = -1;
+var totalCards = 0;
+var containerLeft = 0;
+var stepPx = 30;
+var cardWidthPx = 62;
+
+function calcIndex(clientX) {
+  var relX = clientX - containerLeft;
+  if (relX < 0) return 0;
+  var idx = Math.floor(relX / stepPx);
+  if (idx >= totalCards) {
+    // 末张牌完整宽度都归属最后一张
+    var lastEnd = (totalCards - 1) * stepPx + cardWidthPx;
+    if (relX <= lastEnd + 16) return totalCards - 1;
+    return totalCards - 1;
+  }
+  return idx < 0 ? 0 : idx;
+}
+
+function applySweepHighlight(ownerInstance, a, b) {
+  var lo = a < b ? a : b;
+  var hi = a < b ? b : a;
+  var nodes = ownerInstance.selectAllComponents('.hand-slot');
+  for (var i = 0; i < nodes.length; i++) {
+    if (i >= lo && i <= hi) {
+      nodes[i].addClass('hand-slot--sweeping');
+    } else {
+      nodes[i].removeClass('hand-slot--sweeping');
+    }
+  }
+}
+
+function clearSweepHighlight(ownerInstance) {
+  var nodes = ownerInstance.selectAllComponents('.hand-slot');
+  for (var i = 0; i < nodes.length; i++) {
+    nodes[i].removeClass('hand-slot--sweeping');
+  }
+}
+
+function onTouchStart(event, ownerInstance) {
+  var ds = event.currentTarget.dataset;
+  totalCards = parseInt(ds.count || 0, 10);
+  if (totalCards <= 0) return;
+  containerLeft = parseFloat(ds.left || 0);
+  stepPx = parseFloat(ds.step || 30);
+  cardWidthPx = parseFloat(ds.cardwidth || 62);
+
+  var touch = event.touches && event.touches[0];
+  if (!touch) return;
+  startIdx = calcIndex(touch.clientX);
+  currentIdx = startIdx;
+  applySweepHighlight(ownerInstance, startIdx, currentIdx);
+}
+
+function onTouchMove(event, ownerInstance) {
+  if (startIdx < 0 || totalCards <= 0) return;
+  var touch = event.touches && event.touches[0];
+  if (!touch) return;
+  var nextIdx = calcIndex(touch.clientX);
+  if (nextIdx !== currentIdx) {
+    currentIdx = nextIdx;
+    applySweepHighlight(ownerInstance, startIdx, currentIdx);
+  }
+}
+
+function onTouchEnd(event, ownerInstance) {
+  if (startIdx < 0 || totalCards <= 0) return;
+  var lo = startIdx < currentIdx ? startIdx : currentIdx;
+  var hi = startIdx < currentIdx ? currentIdx : startIdx;
+  clearSweepHighlight(ownerInstance);
+  startIdx = -1;
+  currentIdx = -1;
+  ownerInstance.callMethod('commitSweep', { start: lo, end: hi });
+}
+
+module.exports = {
+  onTouchStart: onTouchStart,
+  onTouchMove: onTouchMove,
+  onTouchEnd: onTouchEnd,
+};
