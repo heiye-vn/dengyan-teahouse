@@ -150,15 +150,21 @@
 
 .tool-btn {
   flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: auto !important;
+  min-height: 0;
   height: 76rpx;
-  line-height: 76rpx;
+  line-height: 1;
+  margin: 0;
+  padding: 0 8rpx;
   font-size: 24rpx;
   font-weight: 700;
   color: #E8C988;
   background: rgba(90, 56, 33, 0.62);
   border: 1.5rpx solid rgba(210, 172, 103, 0.55);
   border-radius: 14rpx;
-  padding: 0 8rpx;
 }
 
 .tool-btn::after {
@@ -172,8 +178,15 @@
 }
 
 .start-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100% !important;
+  min-height: 0;
   height: 92rpx;
-  line-height: 92rpx;
+  line-height: 1;
+  margin: 0;
+  padding: 0;
   border-radius: 18rpx;
   background: linear-gradient(135deg, #21664D 0%, #123D2E 100%);
   border: 2rpx solid #D2AC67;

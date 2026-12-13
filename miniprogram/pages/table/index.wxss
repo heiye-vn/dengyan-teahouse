@@ -27,8 +27,11 @@
 .room-pill,
 .stat-pill,
 .icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   height: 50rpx;
-  line-height: 50rpx;
+  line-height: 1;
   padding: 0 16rpx;
   border-radius: 999rpx;
   font-size: 21rpx;
@@ -142,8 +145,10 @@
   top: -6rpx;
   width: 26rpx;
   height: 26rpx;
-  line-height: 26rpx;
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
   border-radius: 50%;
   background: #B8332A;
   color: #FAF6EE;
@@ -357,8 +362,10 @@
 .mini-tool {
   width: 82rpx;
   height: 70rpx;
-  line-height: 70rpx;
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
   border-radius: 14rpx;
   font-size: 22rpx;
   font-weight: 700;
@@ -370,13 +377,19 @@
 
 .act-btn {
   flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: auto !important;
+  min-height: 0;
   height: 74rpx;
-  line-height: 74rpx;
+  line-height: 1;
+  margin: 0;
+  padding: 0;
   border-radius: 16rpx;
   font-size: 27rpx;
   font-weight: 800;
   border: none;
-  padding: 0;
 }
 
 .act-btn::after {
@@ -461,8 +474,10 @@
   right: 0;
   bottom: 0;
   height: 92rpx;
-  line-height: 92rpx;
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
   background: rgba(184, 51, 42, 0.92);
   border-radius: 18rpx;
   color: #FAF6EE;

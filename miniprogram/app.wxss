@@ -29,6 +29,19 @@ view, text, button, input, scroll-view {
   box-sizing: border-box;
 }
 
+/* 重置微信 style:v2 下原生 button 的默认上下 padding、min-height 与固定宽度 */
+button {
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  width: auto;
+  line-height: 1;
+}
+
+button::after {
+  border: none;
+}
+
 .teahouse-bg {
   background: radial-gradient(ellipse at 50% 38%, #1A4838 0%, #103025 52%, #081A14 100%);
 }
