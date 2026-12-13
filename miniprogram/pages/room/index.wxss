@@ -1,0 +1,192 @@
+.room-page {
+  min-height: 100vh;
+  padding: 28rpx 28rpx 44rpx;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.room-header {
+  padding: 28rpx 24rpx;
+  border-radius: 22rpx;
+  background: rgba(8, 26, 20, 0.78);
+  border: 1.5rpx solid rgba(210, 172, 103, 0.48);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.code-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.code-label {
+  font-size: 22rpx;
+  color: rgba(232, 201, 136, 0.78);
+}
+
+.code-value {
+  margin-top: 6rpx;
+  font-size: 62rpx;
+  font-weight: 900;
+  letter-spacing: 14rpx;
+  color: #F4DC9E;
+}
+
+.rule-tags {
+  margin-top: 18rpx;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12rpx;
+}
+
+.rtag {
+  font-size: 20rpx;
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+  background: rgba(90, 56, 33, 0.55);
+  border: 1rpx solid rgba(210, 172, 103, 0.45);
+  color: #FAF6EE;
+}
+
+.seat-grid {
+  flex: 1;
+  margin: 28rpx 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 18rpx;
+}
+
+.seat-card {
+  width: calc(50% - 9rpx);
+  padding: 22rpx 16rpx;
+  border-radius: 18rpx;
+  background: rgba(8, 26, 20, 0.42);
+  border: 1.5rpx dashed rgba(210, 172, 103, 0.3);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+}
+
+.seat-card--on {
+  background: rgba(16, 48, 37, 0.85);
+  border: 1.5rpx solid rgba(210, 172, 103, 0.55);
+}
+
+.seat-avatar {
+  width: 78rpx;
+  height: 78rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 34rpx;
+  font-weight: 800;
+  border: 2rpx solid #D2AC67;
+}
+
+.seat-name {
+  margin-top: 12rpx;
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #FAF6EE;
+}
+
+.seat-badges {
+  margin-top: 8rpx;
+  display: flex;
+  gap: 8rpx;
+  min-height: 30rpx;
+}
+
+.sbadge {
+  font-size: 18rpx;
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.14);
+  color: rgba(250, 246, 238, 0.85);
+}
+
+.sbadge--host {
+  background: #D2AC67;
+  color: #1F1508;
+  font-weight: 800;
+}
+
+.sbadge--ai {
+  background: #244A5B;
+  color: #CBE4EA;
+}
+
+.sbadge--ready {
+  background: #1E6B4F;
+  color: #FAF6EE;
+}
+
+.remove-ai {
+  position: absolute;
+  top: 10rpx;
+  right: 12rpx;
+  font-size: 18rpx;
+  color: rgba(242, 170, 160, 0.9);
+  padding: 4rpx 10rpx;
+}
+
+.room-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+}
+
+.tool-row {
+  display: flex;
+  gap: 14rpx;
+}
+
+.tool-btn {
+  flex: 1;
+  height: 76rpx;
+  line-height: 76rpx;
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #E8C988;
+  background: rgba(90, 56, 33, 0.62);
+  border: 1.5rpx solid rgba(210, 172, 103, 0.55);
+  border-radius: 14rpx;
+  padding: 0 8rpx;
+}
+
+.tool-btn::after {
+  border: none;
+}
+
+.tool-btn--warn {
+  color: #F4C4BE;
+  background: rgba(122, 39, 33, 0.55);
+  border-color: rgba(216, 112, 100, 0.48);
+}
+
+.start-btn {
+  height: 92rpx;
+  line-height: 92rpx;
+  border-radius: 18rpx;
+  background: linear-gradient(135deg, #21664D 0%, #123D2E 100%);
+  border: 2rpx solid #D2AC67;
+  color: #F4DC9E;
+  font-size: 32rpx;
+  font-weight: 800;
+  letter-spacing: 4rpx;
+}
+
+.start-btn::after {
+  border: none;
+}
+
+.start-btn--disabled {
+  opacity: 0.5;
+}

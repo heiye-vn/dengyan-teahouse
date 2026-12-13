@@ -1,0 +1,230 @@
+<view class="table-page teahouse-bg" style="padding-top: {{statusBarHeight + 8}}px;">
+  <!-- 1. 顶部茶馆状态条 -->
+  <view class="top-bar">
+    <view class="top-left">
+      <view class="top-btn" bindtap="onConfirmExit">‹ 退出</view>
+      <view class="room-pill">{{mode === 'LOCAL' ? '单机' : '房 ' + roomCode}} · 第{{roundNumber}}局</view>
+    </view>
+    <view class="top-right">
+      <view class="stat-pill">余牌 {{deckCount}}</view>
+      <view class="stat-pill stat-pill--gold">{{multiplier}}倍</view>
+      <view class="icon-btn" bindtap="onToggleScoreDrawer">榜</view>
+      <view class="icon-btn" bindtap="onToggleMute">{{muted ? '静' : '音'}}</view>
+    </view>
+  </view>
+
+  <!-- 2. 顶部对手区 -->
+  <view class="top-zone">
+    <view
+      wx:for="{{topSeats}}"
+      wx:key="seat.seatIndex"
+      class="opp-card opp-card--{{density}} {{item.isTurn ? 'opp-card--turn' : ''}}"
+    >
+      <view wx:if="{{item.emoteText}}" class="emote-bubble">{{item.emoteText}}</view>
+      <view class="opp-avatar" style="background: {{item.avatar.bgColor}}; color: {{item.avatar.accentColor}};">
+        {{item.avatar.glyph}}
+        <text wx:if="{{item.isDealer}}" class="dealer-dot">庄</text>
+      </view>
+      <view class="opp-info">
+        <text class="opp-name">{{item.seat.nickName}}</text>
+        <view class="opp-meta">
+          <text class="opp-cards">余 {{item.seat.cardCount}}</text>
+          <text wx:if="{{item.isTurn}}" class="opp-timer">{{countdownSec}}s</text>
+          <text wx:elif="{{item.seat.autoPlay}}" class="opp-tag">托管</text>
+        </view>
+      </view>
+      <text wx:if="{{item.seat.lastActionText}}" class="opp-action">{{item.seat.lastActionText}}</text>
+    </view>
+  </view>
+
+  <!-- 3. 中部环绕席位 + 中央公共出牌台 -->
+  <view class="mid-arena">
+    <!-- 左侧对手列 -->
+    <view class="side-col side-col--left">
+      <view
+        wx:for="{{leftSeats}}"
+        wx:key="seat.seatIndex"
+        class="opp-card opp-card--side opp-card--{{density}} {{item.isTurn ? 'opp-card--turn' : ''}}"
+      >
+        <view wx:if="{{item.emoteText}}" class="emote-bubble emote-bubble--right">{{item.emoteText}}</view>
+        <view class="opp-avatar" style="background: {{item.avatar.bgColor}}; color: {{item.avatar.accentColor}};">
+          {{item.avatar.glyph}}
+          <text wx:if="{{item.isDealer}}" class="dealer-dot">庄</text>
+        </view>
+        <text class="opp-name">{{item.seat.nickName}}</text>
+        <view class="opp-meta">
+          <text class="opp-cards">{{item.seat.cardCount}}张</text>
+          <text wx:if="{{item.isTurn}}" class="opp-timer">{{countdownSec}}s</text>
+        </view>
+        <text wx:if="{{item.seat.lastActionText}}" class="opp-action">{{item.seat.lastActionText}}</text>
+      </view>
+    </view>
+
+    <!-- 中央公共出牌台 -->
+    <view class="center-felt">
+      <block wx:if="{{lastPlayCards.length > 0}}">
+        <text class="play-owner">{{lastPlayOwner}} · {{lastPlayLabel}}</text>
+        <view class="played-cards">
+          <view
+            wx:for="{{lastPlayCards}}"
+            wx:key="card.id"
+            class="played-slot"
+            style="margin-left: {{index === 0 ? 0 : -28}}rpx; z-index: {{index + 1}};"
+          >
+            <playing-card card="{{item.card}}" size="md" asRankLabel="{{item.asRankLabel}}" />
+          </view>
+        </view>
+      </block>
+      <view wx:else class="felt-empty">
+        <text class="felt-watermark">瞪眼茶馆</text>
+        <text class="felt-hint">{{isMyTurn ? '轮到你先手出牌' : '等待先手出牌...'}}</text>
+      </view>
+    </view>
+
+    <!-- 右侧对手列 -->
+    <view class="side-col side-col--right">
+      <view
+        wx:for="{{rightSeats}}"
+        wx:key="seat.seatIndex"
+        class="opp-card opp-card--side opp-card--{{density}} {{item.isTurn ? 'opp-card--turn' : ''}}"
+      >
+        <view wx:if="{{item.emoteText}}" class="emote-bubble emote-bubble--left">{{item.emoteText}}</view>
+        <view class="opp-avatar" style="background: {{item.avatar.bgColor}}; color: {{item.avatar.accentColor}};">
+          {{item.avatar.glyph}}
+          <text wx:if="{{item.isDealer}}" class="dealer-dot">庄</text>
+        </view>
+        <text class="opp-name">{{item.seat.nickName}}</text>
+        <view class="opp-meta">
+          <text class="opp-cards">{{item.seat.cardCount}}张</text>
+          <text wx:if="{{item.isTurn}}" class="opp-timer">{{countdownSec}}s</text>
+        </view>
+        <text wx:if="{{item.seat.lastActionText}}" class="opp-action">{{item.seat.lastActionText}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 4. 操作工具条 + 赖子多义性预览胶囊 -->
+  <view class="control-area">
+    <!-- 本人快捷短语气泡 -->
+    <view wx:if="{{myEmoteText}}" class="my-emote-bubble">{{myEmoteText}}</view>
+
+    <!-- 牌型预览胶囊（赖子多义时轻点一键切换） -->
+    <view class="preview-row">
+      <view
+        wx:if="{{activeOptionLabel}}"
+        class="preview-capsule {{canSwitchOption ? 'preview-capsule--switchable' : ''}}"
+        bindtap="onCyclePlayOption"
+      >
+        <text>{{activeOptionLabel}}</text>
+        <text wx:if="{{canSwitchOption}}" class="switch-badge">⇄ 切换牌型</text>
+      </view>
+      <view wx:elif="{{isMyTurn}}" class="turn-banner">
+        {{isRoundLead ? '你的先手回合' : '轮到你跟牌'}} · {{countdownSec}}s
+      </view>
+    </view>
+
+    <!-- 按钮操作条 -->
+    <view class="action-bar">
+      <view class="mini-tool" bindtap="onToggleEmotePanel">短语</view>
+
+      <block wx:if="{{isMyTurn}}">
+        <button
+          class="act-btn act-btn--pass {{canPass ? '' : 'act-btn--disabled'}}"
+          disabled="{{!canPass}}"
+          bindtap="onPass"
+        >
+          过牌
+        </button>
+        <button class="act-btn act-btn--hint" bindtap="onHint">提示</button>
+        <button
+          class="act-btn act-btn--play {{canPlaySelected ? '' : 'act-btn--disabled'}}"
+          disabled="{{!canPlaySelected}}"
+          bindtap="onPlaySelected"
+        >
+          出牌
+        </button>
+      </block>
+      <view wx:else class="waiting-tip">等待其他茶客出牌...</view>
+
+      <view class="mini-tool" bindtap="onToggleSort">{{sortOrder === 'desc' ? '降序' : '升序'}}</view>
+    </view>
+  </view>
+
+  <!-- 5. 底部玩家手牌区（WXS 60fps 滑动连选） -->
+  <view class="bottom-dock">
+    <hand-fan
+      cards="{{myHand}}"
+      selectedIds="{{selectedIds}}"
+      bind:selectionchange="onHandSelectionChange"
+    />
+
+    <!-- 本人名片与总分底栏 -->
+    <view wx:if="{{mySeat}}" class="self-footer">
+      <view class="self-avatar" style="background: {{mySeat.avatar.bgColor}}; color: {{mySeat.avatar.accentColor}};">
+        {{mySeat.avatar.glyph}}
+      </view>
+      <text class="self-name">{{mySeat.nickName}}</text>
+      <text class="self-score">总分 {{mySeat.totalScore >= 0 ? '+' + mySeat.totalScore : mySeat.totalScore}}</text>
+      <text class="self-count">手牌 {{myHand.length}} 张</text>
+    </view>
+
+    <!-- 超时托管浮条 -->
+    <view wx:if="{{myAutoPlay}}" class="autoplay-bar" bindtap="onCancelAutoPlay">
+      <text>当前处于托管状态 · 点此恢复手动出牌</text>
+    </view>
+  </view>
+
+  <!-- 川味快捷短语弹板 -->
+  <view wx:if="{{showEmotePanel}}" class="drawer-mask" bindtap="onToggleEmotePanel">
+    <view class="emote-sheet" catchtap="">
+      <text class="drawer-title">茶馆快捷短语</text>
+      <view class="emote-list">
+        <view
+          wx:for="{{emotePresets}}"
+          wx:key="id"
+          class="emote-item"
+          data-id="{{item.id}}"
+          data-text="{{item.text}}"
+          bindtap="onSendEmote"
+        >
+          <text class="emote-icon">{{item.icon}}</text>
+          <text class="emote-label">{{item.text}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 同桌累计总分榜抽屉 -->
+  <view wx:if="{{showScoreDrawer}}" class="drawer-mask" bindtap="onToggleScoreDrawer">
+    <view class="score-sheet" catchtap="">
+      <text class="drawer-title">同桌累计积分榜</text>
+      <view wx:for="{{scoreboard}}" wx:key="seatIndex" class="sb-row">
+        <text class="sb-rank">{{index + 1}}</text>
+        <view class="sb-avatar" style="background: {{item.avatar.bgColor}}; color: {{item.avatar.accentColor}};">
+          {{item.avatar.glyph}}
+        </view>
+        <text class="sb-name">{{item.nickName}}</text>
+        <text class="sb-score {{item.totalScore >= 0 ? 'sb-pos' : 'sb-neg'}}">
+          {{item.totalScore >= 0 ? '+' + item.totalScore : item.totalScore}}
+        </text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 顶层透明 Canvas 2D 粒子特效层 -->
+  <fx-canvas id="fxCanvas" />
+
+  <!-- 单局结算 + 同桌累计积分榜弹窗 -->
+  <settlement-modal
+    visible="{{showSettlement}}"
+    roundNumber="{{roundNumber}}"
+    multiplier="{{multiplier}}"
+    bombCount="{{bombCount}}"
+    jokerBombCount="{{jokerBombCount}}"
+    summary="{{roundSummary}}"
+    mySeatIndex="{{mySeatIndex}}"
+    isHost="{{isHost}}"
+    bind:nextround="onNextRound"
+    bind:exit="doExitRoom"
+  />
+</view>

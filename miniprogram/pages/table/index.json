@@ -1,0 +1,10 @@
+{
+  "navigationStyle": "custom",
+  "disableScroll": true,
+  "usingComponents": {
+    "playing-card": "../../components/playing-card/index",
+    "hand-fan": "../../components/hand-fan/index",
+    "fx-canvas": "../../components/fx-canvas/index",
+    "settlement-modal": "../../components/settlement-modal/index"
+  }
+}

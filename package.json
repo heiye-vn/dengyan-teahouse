@@ -12,6 +12,7 @@
     "verify": "npm run sync-engine && npm run typecheck && npm test"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
     "esbuild": "^0.25.0",
     "miniprogram-api-typings": "^4.0.0",
     "typescript": "^5.8.0",

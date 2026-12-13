@@ -1,0 +1,220 @@
+<view class="home-page teahouse-bg" style="padding-top: {{statusBarHeight + 16}}px;">
+  <!-- 顶部茶客名帖栏 -->
+  <view class="profile-bar" bindtap="openProfileModal">
+    <view class="avatar-circle" style="background: {{currentAvatar.bgColor}}; color: {{currentAvatar.accentColor}};">
+      {{currentAvatar.glyph}}
+    </view>
+    <view class="profile-meta">
+      <text class="profile-name">{{nickName}}</text>
+      <text class="profile-sub">{{currentAvatar.name}} · 点此换头像改名</text>
+    </view>
+    <view class="rules-pill" catchtap="openRulesModal">川味规则</view>
+  </view>
+
+  <!-- 中央茶馆匾额主视觉 -->
+  <view class="hero">
+    <view class="plaque">
+      <view class="plaque-inner">
+        <text class="plaque-seal">川渝正宗</text>
+        <text class="plaque-title">瞪眼茶馆</text>
+        <text class="plaque-sub">严格大一点 · 赖子巧成双 · 二至八人茶局</text>
+      </view>
+    </view>
+
+    <!-- 装饰性三张微倾手牌剪影 -->
+    <view class="hero-cards">
+      <view class="mini-card mini-card--l">
+        <text class="mini-rank">5</text>
+        <text class="mini-suit">♠</text>
+      </view>
+      <view class="mini-card mini-card--c">
+        <text class="mini-rank mini-red">6</text>
+        <text class="mini-suit mini-red">♥</text>
+      </view>
+      <view class="mini-card mini-card--r">
+        <text class="mini-joker">王</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 核心三大入口 -->
+  <view class="entry-group">
+    <view class="entry-card entry-card--primary" bindtap="openQuickModal">
+      <view class="entry-left">
+        <text class="entry-title">单人开茶局</text>
+        <text class="entry-desc">离线零延迟 · 2–8 人 AI 茶客即刻陪打</text>
+      </view>
+      <text class="entry-arrow">入座 ›</text>
+    </view>
+
+    <view class="entry-row">
+      <view class="entry-card entry-card--half" bindtap="openCreateModal">
+        <text class="entry-title">开好友房</text>
+        <text class="entry-desc">建房邀微信好友 + AI 补位</text>
+      </view>
+      <view class="entry-card entry-card--half" bindtap="openJoinModal">
+        <text class="entry-title">输房号入座</text>
+        <text class="entry-desc">输入 6 位数字房号进桌</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 云开发环境状态提示 -->
+  <view class="env-footer">
+    <text wx:if="{{cloudConfigured}}" class="env-badge env-badge--ok">云开发联机已就绪</text>
+    <text wx:else class="env-badge" bindtap="openCreateModal">
+      当前为单机体验配置 · 好友联机按 DEPLOY.md 填入云环境 ID 即可开启
+    </text>
+  </view>
+
+  <!-- 弹层 1：茶客名帖设置（内置 8 款茶馆头像 + 微信昵称快捷输入） -->
+  <view wx:if="{{showProfileModal}}" class="sheet-mask" bindtap="closeAllModals">
+    <view class="sheet-card" catchtap="">
+      <text class="sheet-title">茶客名帖设置</text>
+      <view class="field-label">昵称（可点击一键填入微信昵称）</view>
+      <input
+        class="nick-input"
+        type="nickname"
+        maxlength="14"
+        value="{{nickName}}"
+        placeholder="输入你的茶馆雅号"
+        bindinput="onNicknameInput"
+        bindblur="onNicknameInput"
+      />
+      <view class="field-label">挑选茶馆头像</view>
+      <view class="avatar-grid">
+        <view
+          wx:for="{{avatars}}"
+          wx:key="id"
+          class="avatar-opt {{avatarId === item.id ? 'avatar-opt--active' : ''}}"
+          data-id="{{item.id}}"
+          bindtap="onSelectAvatar"
+        >
+          <view class="avatar-circle-sm" style="background: {{item.bgColor}}; color: {{item.accentColor}};">
+            {{item.glyph}}
+          </view>
+          <text class="avatar-opt-name">{{item.name}}</text>
+        </view>
+      </view>
+      <button class="sheet-btn" bindtap="onSaveProfile">保存名帖</button>
+    </view>
+  </view>
+
+  <!-- 弹层 2：单人开茶局 / 建好友房 共享规则配置 -->
+  <view wx:if="{{showQuickModal || showCreateModal}}" class="sheet-mask" bindtap="closeAllModals">
+    <view class="sheet-card" catchtap="">
+      <text class="sheet-title">{{showQuickModal ? '单人开茶局配置' : '创建微信好友房'}}</text>
+
+      <view class="field-label">单桌人数（7–8 人自动切 2 副牌）</view>
+      <view class="pill-grid">
+        <view
+          wx:for="{{playerCountOptions}}"
+          wx:key="*this"
+          class="pill {{formMaxPlayers === item ? 'pill--active' : ''}}"
+          data-count="{{item}}"
+          bindtap="onPickPlayers"
+        >
+          {{item}}人
+        </view>
+      </view>
+
+      <view class="field-label">牌副数</view>
+      <view class="pill-row">
+        <view class="pill {{formDeckCount === 1 ? 'pill--active' : ''}}" data-deck="1" bindtap="onPickDeck">1 副牌 (54张)</view>
+        <view class="pill {{formDeckCount === 2 ? 'pill--active' : ''}}" data-deck="2" bindtap="onPickDeck">2 副牌 (108张)</view>
+      </view>
+
+      <view class="field-label">全员过后摸牌规则</view>
+      <view class="pill-row">
+        <view class="pill {{formDrawMode === 'WINNER_ONLY' ? 'pill--active' : ''}}" data-mode="WINNER_ONLY" bindtap="onPickDrawMode">赢家摸 1 张 (默认)</view>
+        <view class="pill {{formDrawMode === 'ALL_PLAYERS' ? 'pill--active' : ''}}" data-mode="ALL_PLAYERS" bindtap="onPickDrawMode">全员各摸 1 张</view>
+      </view>
+
+      <view class="field-label">单局倍率封顶</view>
+      <view class="pill-row">
+        <view
+          wx:for="{{capOptions}}"
+          wx:key="value"
+          class="pill {{formMaxMultiplier === item.value ? 'pill--active' : ''}}"
+          data-cap="{{item.value}}"
+          bindtap="onPickCap"
+        >
+          {{item.label}}
+        </view>
+      </view>
+
+      <button
+        wx:if="{{showQuickModal}}"
+        class="sheet-btn"
+        disabled="{{busy}}"
+        bindtap="onStartLocalMatch"
+      >
+        立即发牌开局
+      </button>
+      <button
+        wx:else
+        class="sheet-btn"
+        disabled="{{busy}}"
+        bindtap="onConfirmCreateCloudRoom"
+      >
+        创建茶馆房间
+      </button>
+    </view>
+  </view>
+
+  <!-- 弹层 3：输房号入座 -->
+  <view wx:if="{{showJoinModal}}" class="sheet-mask" bindtap="closeAllModals">
+    <view class="sheet-card" catchtap="">
+      <text class="sheet-title">输入 6 位房间号</text>
+      <input
+        class="code-input"
+        type="number"
+        maxlength="6"
+        value="{{joinRoomCode}}"
+        placeholder="000000"
+        bindinput="onJoinCodeInput"
+      />
+      <button class="sheet-btn" disabled="{{busy}}" bindtap="onConfirmJoinCloudRoom">立即入座</button>
+    </view>
+  </view>
+
+  <!-- 弹层 4：云开发未配置温和指引 -->
+  <view wx:if="{{showCloudGuideModal}}" class="sheet-mask" bindtap="closeAllModals">
+    <view class="sheet-card" catchtap="">
+      <text class="sheet-title">好友联机配置指引</text>
+      <view class="guide-text">
+        <text>当前工程使用占位云环境 ID（your-cloud-env-id），尚未绑定你的微信云开发：</text>
+        <text>1. 在 project.config.json 填入个人小程序 AppID；</text>
+        <text>2. 在微信开发者工具开通「云开发」，将环境 ID 填入 miniprogram/config/env.ts；</text>
+        <text>3. 按根目录 DEPLOY.md 创建 3 个集合并上传 roomManager / gameAction 云函数即可联机。</text>
+      </view>
+      <button class="sheet-btn" bindtap="openQuickModal">先玩单人 AI 茶局</button>
+    </view>
+  </view>
+
+  <!-- 弹层 5：川味干瞪眼规则速览 -->
+  <view wx:if="{{showRulesModal}}" class="sheet-mask" bindtap="closeAllModals">
+    <view class="sheet-card" catchtap="">
+      <text class="sheet-title">四川带赖子干瞪眼 · 规则速览</text>
+      <scroll-view scroll-y class="rules-scroll">
+        <view class="rule-item">
+          <text class="rule-h">1. 庄家与发牌</text>
+          <text class="rule-p">2–8 人开桌（7–8 人默认 2 副牌）。庄家发 6 张先手，其余各发 5 张；下局由上局赢家坐庄。</text>
+        </view>
+        <view class="rule-item">
+          <text class="rule-h">2. 严格大 1 点压制</text>
+          <text class="rule-p">单张/对子：仅能用紧邻大 1 点或 2 / 22 压（如 5 只被 6 或 2 压）。顺子（3 张起）与连对（2 对起）不含 2，须同长度且整体大 1 点压。</text>
+        </view>
+        <view class="rule-item">
+          <text class="rule-h">3. 大小王百搭赖子</text>
+          <text class="rule-p">大小王可百搭凑对子、顺子、连对、炸弹；正常不能单出王（仅剩最后 1 张王且先手时可兜底清手）。选牌有多义时轻点出牌上方胶囊一键切换。</text>
+        </view>
+        <view class="rule-item">
+          <text class="rule-h">4. 炸弹与倍率</text>
+          <text class="rule-p">3 张及以上同点为炸弹（允许赖子突破 4/8 张上限，张数多压张数少），双王/多王炸稳压一切普通炸弹。每出炸弹/王炸全局 ×2，全程未出牌（春天）个人再 ×2。</text>
+        </view>
+      </scroll-view>
+      <button class="sheet-btn" bindtap="closeAllModals">明白了</button>
+    </view>
+  </view>
+</view>

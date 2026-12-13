@@ -1,0 +1,77 @@
+<view class="room-page teahouse-bg">
+  <!-- 房间号与规则头部 -->
+  <view class="room-header">
+    <view class="code-box" bindtap="onCopyRoomCode">
+      <text class="code-label">茶馆房号（点此复制）</text>
+      <text class="code-value">{{roomCode}}</text>
+    </view>
+    <view class="rule-tags">
+      <text class="rtag">{{occupiedCount}}/{{maxPlayers}} 人</text>
+      <text class="rtag">{{deckCount}} 副牌</text>
+      <text class="rtag">{{drawModeLabel}}</text>
+      <text class="rtag">{{capLabel}}</text>
+    </view>
+  </view>
+
+  <!-- 2–8 座次网格 -->
+  <view class="seat-grid">
+    <view
+      wx:for="{{seats}}"
+      wx:key="seatIndex"
+      class="seat-card {{item.occupied ? 'seat-card--on' : ''}}"
+    >
+      <view class="seat-avatar" style="background: {{item.bgColor}}; color: {{item.accentColor}};">
+        {{item.glyph}}
+      </view>
+      <text class="seat-name">{{item.nickName}}</text>
+      <view class="seat-badges">
+        <text wx:if="{{item.isHost}}" class="sbadge sbadge--host">房主</text>
+        <text wx:elif="{{item.type === 'AI'}}" class="sbadge sbadge--ai">AI茶客</text>
+        <text wx:if="{{item.occupied && !item.isHost && item.type === 'HUMAN'}}" class="sbadge {{item.ready ? 'sbadge--ready' : ''}}">
+          {{item.ready ? '已准备' : '未准备'}}
+        </text>
+      </view>
+      <view
+        wx:if="{{isHost && item.type === 'AI'}}"
+        class="remove-ai"
+        data-seat="{{item.seatIndex}}"
+        bindtap="onRemoveAi"
+      >
+        移除
+      </view>
+    </view>
+  </view>
+
+  <!-- 底部操作区 -->
+  <view class="room-footer">
+    <view class="tool-row">
+      <button class="tool-btn" open-type="share">邀请微信好友</button>
+      <button
+        wx:if="{{isHost && occupiedCount < maxPlayers}}"
+        class="tool-btn"
+        disabled="{{busy}}"
+        bindtap="onAddAi"
+      >
+        + AI 补位
+      </button>
+      <button class="tool-btn tool-btn--warn" bindtap="onLeaveRoom">退出房间</button>
+    </view>
+
+    <button
+      wx:if="{{isHost}}"
+      class="start-btn {{canStart ? '' : 'start-btn--disabled'}}"
+      disabled="{{!canStart || busy}}"
+      bindtap="onStartGame"
+    >
+      {{occupiedCount < 2 ? '至少 2 人方可开局' : canStart ? '发牌开局' : '等待好友准备...'}}
+    </button>
+    <button
+      wx:else
+      class="start-btn"
+      disabled="{{busy}}"
+      bindtap="onToggleReady"
+    >
+      {{myReady ? '取消准备' : '点击准备'}}
+    </button>
+  </view>
+</view>
