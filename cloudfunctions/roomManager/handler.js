@@ -128,7 +128,7 @@ async function handleRoomManager(event, ctx) {
       };
 
       await db.collection('rooms').doc(roomId).set({ data: roomDoc });
-      return { ok: true, roomId, roomCode };
+      return { ok: true, roomId, roomCode, openid };
     }
 
     if (action === 'joinRoom') {
@@ -159,7 +159,7 @@ async function handleRoomManager(event, ctx) {
           room.version += 1;
           room.updatedAt = now();
           await tx.collection('rooms').doc(roomId).set({ data: stripId(room) });
-          return { ok: true, roomId, seatIndex: existing.seatIndex };
+          return { ok: true, roomId, seatIndex: existing.seatIndex, openid };
         }
 
         if (room.status !== 'WAITING') {
@@ -187,7 +187,7 @@ async function handleRoomManager(event, ctx) {
         room.version += 1;
         room.updatedAt = now();
         await tx.collection('rooms').doc(roomId).set({ data: stripId(room) });
-        return { ok: true, roomId, seatIndex: nextSeatIndex };
+        return { ok: true, roomId, seatIndex: nextSeatIndex, openid };
       });
     }
 

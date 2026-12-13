@@ -1,0 +1,17 @@
+{
+  "pages": [
+    "pages/home/index",
+    "pages/room/index",
+    "pages/table/index"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#0B221A",
+    "navigationBarTitleText": "瞪眼茶馆",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#0B221A",
+    "backgroundTextStyle": "light",
+    "pageOrientation": "portrait"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

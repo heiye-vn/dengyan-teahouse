@@ -1,0 +1,105 @@
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { CLOUD_ENV_ID, isCloudConfigured, EMOTE_PRESETS } from '../config/env';
+import { computeOpponentSeats } from '../utils/seatLayout';
+import { LocalRoomService } from '../services/localRoomService';
+import type { SeatInfo, TableViewState } from '../../shared/engine/types';
+
+function makeDummySeats(count: number): SeatInfo[] {
+  return Array.from({ length: count }, (_, i) => ({
+    seatIndex: i,
+    type: i === 0 ? 'HUMAN' : 'AI',
+    openid: i === 0 ? 'me' : `ai_${i}`,
+    nickName: `玩家${i}`,
+    avatarId: `tea_0${(i % 8) + 1}`,
+    ready: true,
+    online: true,
+    autoPlay: false,
+    cardCount: 5,
+    playCount: 0,
+    lastActionText: '',
+    totalScore: 0,
+  }));
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('miniprogram config, layout & local service', () => {
+  it('treats placeholder CLOUD_ENV_ID as unconfigured and ships川味 emotes (Review Focus #5)', () => {
+    expect(CLOUD_ENV_ID).toBe('your-cloud-env-id');
+    expect(isCloudConfigured()).toBe(false);
+    expect(EMOTE_PRESETS.length).toBeGreaterThanOrEqual(8);
+  });
+
+  it('maps 2..8 players clockwise relative to mySeatIndex into top/left/right zones', () => {
+    for (const total of [2, 3, 4, 5, 6, 7, 8]) {
+      const seats = makeDummySeats(total);
+      const mySeat = Math.min(1, total - 1);
+      const positioned = computeOpponentSeats(seats, mySeat);
+
+      expect(positioned).toHaveLength(total - 1);
+      expect(positioned.every((p) => p.seat.seatIndex !== mySeat)).toBe(true);
+      // Verify clockwise order starting from (mySeat + 1) % total
+      const expectedOrder = Array.from(
+        { length: total - 1 },
+        (_, offset) => (mySeat + 1 + offset) % total
+      );
+      expect(positioned.map((p) => p.seat.seatIndex)).toEqual(expectedOrder);
+
+      // 2..4 normal, 5..8 compact
+      const expectedDensity = total <= 4 ? 'normal' : 'compact';
+      expect(positioned.every((p) => p.density === expectedDensity)).toBe(true);
+    }
+  });
+
+  it('drives a full local match with AI steps, emote, autoPlay toggle, and next round', async () => {
+    vi.useFakeTimers();
+
+    const service = LocalRoomService.createQuickMatch(
+      { nickName: '老大', avatarId: 'tea_01' },
+      { maxPlayers: 4, drawMode: 'WINNER_ONLY' }
+    );
+
+    let latest: TableViewState | null = null;
+    const unsub = service.subscribe((s) => {
+      latest = s;
+    });
+
+    await service.startGame();
+    expect(latest).not.toBeNull();
+    expect(latest!.room.status).toBe('PLAYING');
+    expect(latest!.myHand).toHaveLength(6); // Host is dealer on round 1
+    expect(latest!.room.currentTurnSeat).toBe(0);
+
+    // Send emote
+    await service.sendEmote('rush', '快点嘛，花儿都谢了');
+    expect(latest!.room.lastEmote?.text).toBe('快点嘛，花儿都谢了');
+
+    // Play a valid single non-joker card
+    const leadCard = latest!.myHand.find((c) => c.rank < 16)!;
+    await service.playCards([leadCard.id]);
+    expect(latest!.myHand).toHaveLength(5);
+    expect(latest!.room.currentTurnSeat).toBe(1);
+
+    // Advance AI timers so seats 1, 2, 3 act
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(latest!.room.turnSeq).toBeGreaterThan(2);
+
+    // Enable autoPlay and let whole round finish automatically
+    await service.toggleAutoPlay(true);
+    for (let i = 0; i < 120 && latest!.room.status === 'PLAYING'; i++) {
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+    expect(latest!.room.status).toBe('ROUND_OVER');
+    expect(latest!.room.roundSummary).toHaveLength(4);
+
+    // Start next round on same table
+    await service.startNextRound();
+    expect(latest!.room.status).toBe('PLAYING');
+    expect(latest!.room.roundNumber).toBe(2);
+
+    unsub();
+    service.dispose();
+  });
+});

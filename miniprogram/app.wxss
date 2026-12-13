@@ -1,0 +1,50 @@
+/**
+ * 瞪眼茶馆 — 现代新中式茶馆风全局样式基线
+ */
+page {
+  --felt-center: #163C2F;
+  --felt-edge: #0B221A;
+  --felt-deep: #071711;
+  --wood-dark: #3B2314;
+  --wood-mid: #5A3821;
+  --wood-light: #7D5233;
+  --gold-main: #D2AC67;
+  --gold-bright: #E8C988;
+  --gold-dim: rgba(210, 172, 103, 0.35);
+  --paper-ivory: #FAF6EE;
+  --paper-warm: #F3EAD8;
+  --ink-dark: #1C2321;
+  --ink-muted: #5C6662;
+  --cinnabar: #B8332A;
+  --jade-accent: #2D7A5E;
+
+  background-color: var(--felt-edge);
+  color: var(--paper-ivory);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  box-sizing: border-box;
+  min-height: 100vh;
+}
+
+view, text, button, input, scroll-view {
+  box-sizing: border-box;
+}
+
+.teahouse-bg {
+  background: radial-gradient(ellipse at 50% 38%, #1A4838 0%, #103025 52%, #081A14 100%);
+}
+
+.gold-border {
+  border: 1rpx solid rgba(210, 172, 103, 0.42);
+}
+
+.btn-reset {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  line-height: inherit;
+  border: none;
+}
+
+.btn-reset::after {
+  border: none;
+}
