@@ -1,0 +1,14 @@
+{
+  "rooms": {
+    "read": "auth != null",
+    "write": false
+  },
+  "player_hands": {
+    "read": "doc._openid == auth.openid",
+    "write": false
+  },
+  "room_secrets": {
+    "read": false,
+    "write": false
+  }
+}

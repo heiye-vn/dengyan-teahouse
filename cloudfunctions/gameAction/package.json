@@ -1,0 +1,9 @@
+{
+  "name": "gameAction",
+  "version": "1.0.0",
+  "description": "瞪眼茶馆 — 权威牌局裁判云函数",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  }
+}
