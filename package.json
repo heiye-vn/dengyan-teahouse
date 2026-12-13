@@ -1,0 +1,20 @@
+{
+  "name": "dengyan-teahouse",
+  "version": "0.1.0",
+  "private": true,
+  "description": "瞪眼茶馆 — 原生微信小程序四川带赖子干瞪眼（单机AI + 微信云开发好友联机）",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "sync-engine": "node scripts/sync-engine.mjs",
+    "gen-sfx": "node scripts/generate-sfx.mjs",
+    "verify": "npm run sync-engine && npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "miniprogram-api-typings": "^4.0.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.0.0"
+  }
+}
