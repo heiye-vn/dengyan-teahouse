@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 // @ts-expect-error CommonJS cloud function handlers
-import { handleRoomManager } from '../roomManager/handler.js';
+import { handleRoomManager } from '../../cloudfunctions/roomManager/handler.js';
 // @ts-expect-error CommonJS cloud function handlers
-import { handleGameAction } from '../gameAction/handler.js';
+import { handleGameAction } from '../../cloudfunctions/gameAction/handler.js';
 
 interface DocRecord {
   _id: string;

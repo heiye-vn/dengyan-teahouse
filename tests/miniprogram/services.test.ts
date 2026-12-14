@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { CLOUD_ENV_ID, isCloudConfigured, EMOTE_PRESETS } from '../config/env';
-import { computeOpponentSeats } from '../utils/seatLayout';
-import { LocalRoomService } from '../services/localRoomService';
+import { CLOUD_ENV_ID, isCloudConfigured, EMOTE_PRESETS } from '../../miniprogram/config/env';
+import { computeOpponentSeats } from '../../miniprogram/utils/seatLayout';
+import { LocalRoomService } from '../../miniprogram/services/localRoomService';
 import type { SeatInfo, TableViewState } from '../../shared/engine/types';
 
 function makeDummySeats(count: number): SeatInfo[] {

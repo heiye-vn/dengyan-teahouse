@@ -18,7 +18,8 @@
   "include": [
     "shared/**/*.ts",
     "miniprogram/**/*.ts",
-    "cloudfunctions/**/*.ts"
+    "cloudfunctions/**/*.ts",
+    "tests/**/*.ts"
   ],
   "exclude": [
     "node_modules",
