@@ -7,6 +7,7 @@
   overflow: hidden;
   transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease;
   user-select: none;
+  box-sizing: border-box;
 }
 
 .card--lg {
@@ -39,59 +40,43 @@
 
 .corner {
   position: absolute;
-  top: 8rpx;
-  left: 9rpx;
+  top: 7rpx;
+  left: 7rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
   line-height: 1;
+  z-index: 2;
 }
 
 .card--lg .rank {
-  font-size: 38rpx;
+  font-size: 36rpx;
   font-weight: 800;
   letter-spacing: -2rpx;
 }
 
 .card--lg .suit {
-  font-size: 26rpx;
+  font-size: 24rpx;
   margin-top: 2rpx;
 }
 
 .card--md .rank {
-  font-size: 30rpx;
+  font-size: 28rpx;
   font-weight: 800;
 }
 
 .card--md .suit {
-  font-size: 20rpx;
+  font-size: 18rpx;
   margin-top: 2rpx;
 }
 
 .card--sm .rank {
-  font-size: 22rpx;
+  font-size: 21rpx;
   font-weight: 700;
 }
 
 .card--sm .suit {
-  font-size: 16rpx;
-}
-
-.center-watermark {
-  position: absolute;
-  right: 10rpx;
-  bottom: 6rpx;
-  font-size: 62rpx;
-  opacity: 0.22;
-  line-height: 1;
-}
-
-.card--md .center-watermark {
-  font-size: 44rpx;
-}
-
-.card--sm .center-watermark {
-  font-size: 32rpx;
+  font-size: 15rpx;
 }
 
 .ink {
@@ -105,17 +90,20 @@
 .joker-corner {
   position: absolute;
   top: 8rpx;
-  left: 9rpx;
+  left: 7rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
-  font-size: 24rpx;
+  font-size: 23rpx;
   font-weight: 800;
   line-height: 1.05;
+  z-index: 2;
 }
 
 .card--md .joker-corner {
-  font-size: 18rpx;
+  font-size: 17rpx;
+  top: 6rpx;
+  left: 5rpx;
 }
 
 .joker-big {
@@ -126,35 +114,126 @@
   color: #1A5C48;
 }
 
-.joker-seal {
+/* 大小王 & A/J/Q/K 高清扑克插画 */
+.art-img {
   position: absolute;
-  right: 14rpx;
-  bottom: 14rpx;
-  width: 56rpx;
-  height: 56rpx;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.card--lg .art-img--joker {
+  right: 4rpx;
+  bottom: 6rpx;
+  width: 96rpx;
+  height: 142rpx;
+}
+
+.card--md .art-img--joker {
+  right: 2rpx;
+  bottom: 4rpx;
+  width: 72rpx;
+  height: 106rpx;
+}
+
+.card--sm .art-img--joker {
+  right: 2rpx;
+  bottom: 2rpx;
+  width: 52rpx;
+  height: 76rpx;
+}
+
+.card--lg .art-img--court {
+  right: 6rpx;
+  bottom: 8rpx;
+  width: 88rpx;
+  height: 124rpx;
+}
+
+.card--md .art-img--court {
+  right: 4rpx;
+  bottom: 5rpx;
+  width: 66rpx;
+  height: 92rpx;
+}
+
+.card--sm .art-img--court {
+  right: 3rpx;
+  bottom: 4rpx;
+  width: 48rpx;
+  height: 68rpx;
+}
+
+/* 数字牌（2–10）复古金线内框与大花色主图案 */
+.pip-frame {
+  position: absolute;
+  right: 8rpx;
+  bottom: 8rpx;
+  width: 78rpx;
+  height: 112rpx;
+  border: 1.5rpx solid rgba(201, 158, 78, 0.42);
   border-radius: 10rpx;
-  border: 3rpx solid currentColor;
+  background: rgba(201, 158, 78, 0.05);
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  opacity: 0.85;
-  transform: rotate(-6deg);
+  z-index: 1;
 }
 
-.card--md .joker-seal {
-  width: 40rpx;
-  height: 40rpx;
-  right: 10rpx;
-  bottom: 10rpx;
+.card--md .pip-frame {
+  right: 6rpx;
+  bottom: 6rpx;
+  width: 58rpx;
+  height: 82rpx;
+  border-radius: 7rpx;
 }
 
-.seal-char {
+.card--sm .pip-frame {
+  right: 4rpx;
+  bottom: 4rpx;
+  width: 42rpx;
+  height: 60rpx;
+  border-radius: 6rpx;
+}
+
+.pip-main {
+  font-size: 62rpx;
+  line-height: 1;
+  opacity: 0.88;
+}
+
+.card--md .pip-main {
+  font-size: 44rpx;
+}
+
+.card--sm .pip-main {
   font-size: 30rpx;
-  font-weight: 900;
 }
 
-.card--md .seal-char {
-  font-size: 22rpx;
+.pip-two {
+  font-size: 40rpx;
+  line-height: 1;
+  opacity: 0.9;
+}
+
+.pip-two--top {
+  margin-bottom: 10rpx;
+}
+
+.pip-two--bot {
+  transform: rotate(180deg);
+}
+
+.card--md .pip-two {
+  font-size: 28rpx;
+}
+
+.card--md .pip-two--top {
+  margin-bottom: 6rpx;
+}
+
+.card--sm .pip-two {
+  font-size: 20rpx;
 }
 
 .wild-badge {

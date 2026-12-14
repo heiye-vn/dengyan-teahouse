@@ -10,6 +10,7 @@
     "sync-engine": "node scripts/sync-engine.mjs",
     "gen-sfx": "node scripts/generate-sfx.mjs",
     "gen-voices": "node scripts/generate-voices.mjs",
+    "gen-cards": "node scripts/generate-card-art.mjs",
     "verify": "npm run sync-engine && npm run typecheck && npm test"
   },
   "devDependencies": {

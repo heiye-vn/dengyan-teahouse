@@ -2,23 +2,32 @@
   <!-- 赖子变身角标 -->
   <view wx:if="{{asRankLabel}}" class="wild-badge">变{{asRankLabel}}</view>
 
-  <!-- 大小王新中式篆印牌面 -->
+  <!-- 大小王：左上竖排文字 + 经典小丑插画 -->
   <block wx:if="{{isJoker}}">
     <view class="joker-corner {{colorClass}}">
       <text class="joker-vert">{{isBigJoker ? '大' : '小'}}</text>
       <text class="joker-vert">王</text>
     </view>
-    <view class="joker-seal {{colorClass}}">
-      <text class="seal-char">{{isBigJoker ? '王' : '赖'}}</text>
-    </view>
+    <image class="art-img art-img--joker" src="{{artSrc}}" mode="aspectFit" />
   </block>
 
-  <!-- 标准高对比大字牌面 -->
+  <!-- 普通牌：左上高对比大字 + 插画（A/J/Q/K）或花色纹饰（2–10） -->
   <block wx:else>
     <view class="corner {{colorClass}}">
       <text class="rank">{{rankText}}</text>
       <text class="suit">{{suitGlyph}}</text>
     </view>
-    <view class="center-watermark {{colorClass}}">{{suitGlyph}}</view>
+
+    <!-- A / J / Q / K 专属精绘插画 -->
+    <image wx:if="{{artSrc}}" class="art-img art-img--court" src="{{artSrc}}" mode="aspectFit" />
+
+    <!-- 数字牌（2–10）优雅金线内框与大花色主图案 -->
+    <view wx:else class="pip-frame {{colorClass}}">
+      <block wx:if="{{isTwo}}">
+        <text class="pip-two pip-two--top">{{suitGlyph}}</text>
+        <text class="pip-two pip-two--bot">{{suitGlyph}}</text>
+      </block>
+      <text wx:else class="pip-main">{{suitGlyph}}</text>
+    </view>
   </block>
 </view>

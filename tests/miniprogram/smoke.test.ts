@@ -64,6 +64,28 @@ describe('miniprogram project integrity smoke tests', () => {
       expect(sz).toBeLessThan(200 * 1024);
     }
 
+    const cardArts = [
+      'joker_big.png',
+      'joker_small.png',
+      'court_j_red.png',
+      'court_j_ink.png',
+      'court_q_red.png',
+      'court_q_ink.png',
+      'court_k_red.png',
+      'court_k_ink.png',
+      'ace_S.png',
+      'ace_H.png',
+      'ace_C.png',
+      'ace_D.png',
+    ];
+    for (const file of cardArts) {
+      const p = path.join(mpDir, 'assets/cards', file);
+      expect(fs.existsSync(p), `missing card art ${file}`).toBe(true);
+      const sz = fs.statSync(p).size;
+      expect(sz).toBeGreaterThan(1000);
+      expect(sz).toBeLessThan(200 * 1024);
+    }
+
     const mpEngine = require(path.join(mpDir, 'engine/index.js'));
     const cfEngine = require(path.join(rootDir, 'cloudfunctions/gameAction/engine/index.js'));
     const expectedFns = [
