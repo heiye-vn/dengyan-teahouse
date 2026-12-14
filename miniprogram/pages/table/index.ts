@@ -21,6 +21,8 @@ interface SeatCardView extends PositionedSeat {
   seatIndex: number;
   isTurn: boolean;
   isDealer: boolean;
+  isPassed: boolean;
+  actionSubText: string;
   emoteText: string;
 }
 
@@ -61,6 +63,7 @@ Page({
     mySeatIndex: 0,
     mySeat: null as (SeatInfo & { avatar: TeaAvatarMeta }) | null,
     myEmoteText: '',
+    myPassed: false,
     isHost: true,
     isMyTurn: false,
     isRoundOver: false,
@@ -93,10 +96,15 @@ Page({
   _emoteClearTimer: null as ReturnType<typeof setTimeout> | null,
   _settlementTimer: null as ReturnType<typeof setTimeout> | null,
   _winVoiceTimer: null as ReturnType<typeof setTimeout> | null,
+  _passClearTimer: null as ReturnType<typeof setTimeout> | null,
+  _drawSfxTimer: null as ReturnType<typeof setTimeout> | null,
   _latestState: null as TableViewState | null,
   _prevTurnSeq: -1,
+  _prevTurnSeat: -1,
+  _prevHadLastPlay: false,
   _prevEmoteSeq: 0,
   _prevStatus: '' as string,
+  _transientPassSeat: -1,
   _activeEmoteSeat: -1,
   _activeEmoteText: '',
   _cachedHints: [] as HintCandidate[],
@@ -158,6 +166,14 @@ Page({
       clearTimeout(this._winVoiceTimer);
       this._winVoiceTimer = null;
     }
+    if (this._passClearTimer) {
+      clearTimeout(this._passClearTimer);
+      this._passClearTimer = null;
+    }
+    if (this._drawSfxTimer) {
+      clearTimeout(this._drawSfxTimer);
+      this._drawSfxTimer = null;
+    }
     // 防止安卓返回键/iOS侧滑返回时泄露定时器与云监听
     if (!this._exited) {
       const svc = getActiveRoomService();
@@ -213,9 +229,39 @@ Page({
 
     const prevStatus = this._prevStatus;
     const prevTurnSeq = this._prevTurnSeq;
+    const prevTurnSeat = this._prevTurnSeat;
+    const prevHadLastPlay = this._prevHadLastPlay;
+
+    // 若全员最后一家过牌导致瞬间清桌，短暂保留该座位的「不要」浮标 1.1 秒避免一闪而过
+    const clearedByFinalPass =
+      prevTurnSeq !== -1 &&
+      prevTurnSeq !== room.turnSeq &&
+      prevHadLastPlay &&
+      !room.lastPlay &&
+      room.status === 'PLAYING' &&
+      prevTurnSeat >= 0;
+
+    if (clearedByFinalPass) {
+      this._transientPassSeat = prevTurnSeat;
+      if (this._passClearTimer) clearTimeout(this._passClearTimer);
+      this._passClearTimer = setTimeout(() => {
+        this._transientPassSeat = -1;
+        this._passClearTimer = null;
+        if (this._latestState) {
+          this.renderSeatZones(this._latestState.room, this._latestState.mySeatIndex);
+        }
+      }, 1100);
+    } else if (prevTurnSeq !== room.turnSeq && room.lastPlay && room.passCount === 0) {
+      // 有新出牌压制时立即清掉旧的瞬时过牌标
+      this._transientPassSeat = -1;
+      if (this._passClearTimer) {
+        clearTimeout(this._passClearTimer);
+        this._passClearTimer = null;
+      }
+    }
 
     // 根据回合序号变更播放音效与 Canvas 2D 特效
-    this.triggerFeedbackEffects(room, mySeatIndex);
+    this.triggerFeedbackEffects(room, mySeatIndex, clearedByFinalPass);
 
     // 同步排序后的手牌，过滤已不在手牌里的选中 ID
     const orderedHand = sortHand(state.myHand, this.data.sortOrder);
@@ -298,6 +344,8 @@ Page({
     const winnerName = winnerSeatObj ? winnerSeatObj.nickName : '';
 
     this._prevTurnSeq = room.turnSeq;
+    this._prevTurnSeat = room.currentTurnSeat;
+    this._prevHadLastPlay = Boolean(room.lastPlay);
     this._prevStatus = room.status;
 
     const turnSeat = room.seats[room.currentTurnSeat];
@@ -348,11 +396,15 @@ Page({
     const rightSeats: SeatCardView[] = [];
 
     for (const p of opponents) {
+      const isPassed =
+        p.seat.lastActionText === '过' || this._transientPassSeat === p.seat.seatIndex;
       const view: SeatCardView = {
         ...p,
         seatIndex: p.seat.seatIndex,
         isTurn: room.status === 'PLAYING' && room.currentTurnSeat === p.seat.seatIndex,
         isDealer: room.dealerSeat === p.seat.seatIndex,
+        isPassed,
+        actionSubText: p.seat.lastActionText === '过' ? '' : p.seat.lastActionText,
         emoteText: this._activeEmoteSeat === p.seat.seatIndex ? this._activeEmoteText : '',
       };
       if (p.zone === 'left') leftSeats.push(view);
@@ -365,16 +417,22 @@ Page({
     topSeats.sort((a, b) => a.slotIndex - b.slotIndex);
     rightSeats.sort((a, b) => a.slotIndex - b.slotIndex);
 
+    const mySeat = room.seats[mySeatIndex];
+    const myPassed =
+      room.status === 'PLAYING' &&
+      (mySeat?.lastActionText === '过' || this._transientPassSeat === mySeatIndex);
+
     this.setData({
       leftSeats,
       topSeats,
       rightSeats,
       density: room.seats.length <= 4 ? 'normal' : 'compact',
       myEmoteText: this._activeEmoteSeat === mySeatIndex ? this._activeEmoteText : '',
+      myPassed,
     });
   },
 
-  triggerFeedbackEffects(room: RoomState, mySeatIndex: number) {
+  triggerFeedbackEffects(room: RoomState, mySeatIndex: number, clearedByFinalPass: boolean) {
     if (this._prevTurnSeq === -1) return;
 
     const fxComp = this.selectComponent('#fxCanvas') as
@@ -388,7 +446,16 @@ Page({
 
     // 1. 先处理当步牌面语音叫牌与音效（包含最后一手清手牌或炸弹绝杀）
     if (!room.lastPlay) {
-      audioManager.play('draw');
+      if (clearedByFinalPass) {
+        audioManager.playPassVoice();
+        if (this._drawSfxTimer) clearTimeout(this._drawSfxTimer);
+        this._drawSfxTimer = setTimeout(() => {
+          this._drawSfxTimer = null;
+          audioManager.play('draw');
+        }, 380);
+      } else {
+        audioManager.play('draw');
+      }
     } else if (room.passCount > 0) {
       audioManager.playPassVoice();
     } else {

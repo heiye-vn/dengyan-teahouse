@@ -33,8 +33,9 @@
           <text wx:if="{{item.isTurn}}" class="opp-timer">{{countdownSec}}s</text>
           <text wx:elif="{{item.seat.autoPlay}}" class="opp-tag">托管</text>
         </view>
-        <text class="opp-action {{item.seat.lastActionText ? '' : 'opp-action--empty'}}">{{item.seat.lastActionText || '·'}}</text>
+        <text class="opp-action {{item.actionSubText ? '' : 'opp-action--empty'}}">{{item.actionSubText || '·'}}</text>
       </view>
+      <view wx:if="{{item.isPassed}}" class="pass-badge pass-badge--below">不要</view>
     </view>
   </view>
 
@@ -58,7 +59,8 @@
           <text wx:if="{{item.isTurn}}" class="opp-timer">{{countdownSec}}s</text>
           <text wx:elif="{{item.seat.autoPlay}}" class="opp-tag">托管</text>
         </view>
-        <text class="opp-action {{item.seat.lastActionText ? '' : 'opp-action--empty'}}">{{item.seat.lastActionText || '·'}}</text>
+        <text class="opp-action {{item.actionSubText ? '' : 'opp-action--empty'}}">{{item.actionSubText || '·'}}</text>
+        <view wx:if="{{item.isPassed}}" class="pass-badge pass-badge--right">不要</view>
       </view>
     </view>
 
@@ -101,7 +103,8 @@
           <text wx:if="{{item.isTurn}}" class="opp-timer">{{countdownSec}}s</text>
           <text wx:elif="{{item.seat.autoPlay}}" class="opp-tag">托管</text>
         </view>
-        <text class="opp-action {{item.seat.lastActionText ? '' : 'opp-action--empty'}}">{{item.seat.lastActionText || '·'}}</text>
+        <text class="opp-action {{item.actionSubText ? '' : 'opp-action--empty'}}">{{item.actionSubText || '·'}}</text>
+        <view wx:if="{{item.isPassed}}" class="pass-badge pass-badge--left">不要</view>
       </view>
     </view>
   </view>
@@ -124,6 +127,7 @@
       <view wx:elif="{{isMyTurn}}" class="turn-banner">
         {{isRoundLead ? '你的先手回合' : '轮到你跟牌'}} · {{countdownSec}}s
       </view>
+      <view wx:elif="{{myPassed}}" class="my-pass-badge">不要</view>
     </view>
 
     <!-- 按钮操作条 -->

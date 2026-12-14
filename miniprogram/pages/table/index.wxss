@@ -240,6 +240,45 @@
   transform: none;
 }
 
+/* 醒目的过牌「不要」状态浮标（悬浮不撑布局，绝不引发布局抖动） */
+.pass-badge {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44rpx;
+  padding: 0 20rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #5E3A22 0%, #3F2515 100%);
+  border: 1.5rpx solid #E5C27C;
+  color: #FAF2DE;
+  font-size: 24rpx;
+  font-weight: 800;
+  letter-spacing: 3rpx;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 6rpx 16rpx rgba(0, 0, 0, 0.5);
+  z-index: 25;
+}
+
+.pass-badge--below {
+  left: 50%;
+  bottom: -52rpx;
+  transform: translateX(-50%);
+}
+
+.pass-badge--right {
+  left: calc(100% + 12rpx);
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.pass-badge--left {
+  right: calc(100% + 12rpx);
+  top: 50%;
+  transform: translateY(-50%);
+}
+
 /* 中央公共出牌台 */
 .center-felt {
   flex: 1;
@@ -362,6 +401,23 @@
   border-radius: 999rpx;
   background: rgba(22, 68, 52, 0.82);
   border: 1rpx solid rgba(210, 172, 103, 0.55);
+}
+
+.my-pass-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 46rpx;
+  padding: 0 28rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #5E3A22 0%, #3F2515 100%);
+  border: 1.5rpx solid #E5C27C;
+  color: #FAF2DE;
+  font-size: 24rpx;
+  font-weight: 800;
+  letter-spacing: 4rpx;
+  line-height: 1;
+  box-shadow: 0 6rpx 16rpx rgba(0, 0, 0, 0.45);
 }
 
 .action-bar {
