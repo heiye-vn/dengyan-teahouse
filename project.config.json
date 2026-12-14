@@ -13,6 +13,7 @@
     "postcss": true,
     "preloadBackgroundData": false,
     "minified": true,
+    "ignoreUploadUnusedFiles": false,
     "autoAudits": false,
     "coverView": true,
     "showShadowRootInWxmlPanel": true,

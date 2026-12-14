@@ -4,7 +4,7 @@
  * 部署联机前，请将 CLOUD_ENV_ID 替换为你在微信开发者工具「云开发」控制台获取的真实环境 ID。
  * 保持占位值时，单机 AI 模式可 100% 离线畅玩，点击好友联机会提示配置引导。
  */
-export const CLOUD_ENV_ID = 'your-cloud-env-id';
+export const CLOUD_ENV_ID: string = 'your-cloud-env-id';
 
 export function isCloudConfigured(): boolean {
   return Boolean(
