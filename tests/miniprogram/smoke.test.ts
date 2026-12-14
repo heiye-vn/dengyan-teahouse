@@ -79,6 +79,10 @@ describe('miniprogram project integrity smoke tests', () => {
         content,
         `nested dot-path wx:key found in ${path.relative(mpDir, wxmlPath)}`
       ).not.toMatch(/wx:key="[^"]+\.[^"]+"/);
+      expect(
+        content,
+        `empty tap handler found in ${path.relative(mpDir, wxmlPath)}`
+      ).not.toMatch(/(?:bind|catch)tap=""/);
     }
 
     // C1: cloudRoomService player_hands query/watch must include _openid predicate

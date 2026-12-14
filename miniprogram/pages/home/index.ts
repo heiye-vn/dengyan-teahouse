@@ -75,6 +75,10 @@ Page({
     }
   },
 
+  noop() {
+    // 阻止弹层内部点击事件冒泡到遮罩层
+  },
+
   openProfileModal() {
     this.setData({ showProfileModal: true });
   },

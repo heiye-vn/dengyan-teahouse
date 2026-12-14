@@ -178,8 +178,8 @@
   </view>
 
   <!-- 川味快捷短语弹板 -->
-  <view wx:if="{{showEmotePanel}}" class="drawer-mask" bindtap="onToggleEmotePanel">
-    <view class="emote-sheet" catchtap="">
+  <view wx:if="{{showEmotePanel}}" class="drawer-mask" bindtap="onCloseEmotePanel">
+    <view class="emote-sheet" catchtap="noop">
       <text class="drawer-title">茶馆快捷短语</text>
       <view class="emote-list">
         <view
@@ -188,7 +188,7 @@
           class="emote-item"
           data-id="{{item.id}}"
           data-text="{{item.text}}"
-          bindtap="onSendEmote"
+          catchtap="onSendEmote"
         >
           <text class="emote-icon">{{item.icon}}</text>
           <text class="emote-label">{{item.text}}</text>
@@ -198,8 +198,8 @@
   </view>
 
   <!-- 同桌累计总分榜抽屉 -->
-  <view wx:if="{{showScoreDrawer}}" class="drawer-mask" bindtap="onToggleScoreDrawer">
-    <view class="score-sheet" catchtap="">
+  <view wx:if="{{showScoreDrawer}}" class="drawer-mask" bindtap="onCloseScoreDrawer">
+    <view class="score-sheet" catchtap="noop">
       <text class="drawer-title">同桌累计积分榜</text>
       <view wx:for="{{scoreboard}}" wx:key="seatIndex" class="sb-row">
         <text class="sb-rank">{{index + 1}}</text>
@@ -215,8 +215,8 @@
   </view>
 
   <!-- 桌内川味规则速览抽屉 -->
-  <view wx:if="{{showRulesModal}}" class="drawer-mask" bindtap="onToggleRulesModal">
-    <view class="score-sheet" catchtap="">
+  <view wx:if="{{showRulesModal}}" class="drawer-mask" bindtap="onCloseRulesModal">
+    <view class="score-sheet" catchtap="noop">
       <text class="drawer-title">四川带赖子干瞪眼 · 速查</text>
       <view class="quick-rule">· 单张/对子：严格大 1 点或 2 / 22 压；顺子(3张起)/连对(2对起)不含 2，同长度大 1 点压。</view>
       <view class="quick-rule">· 大小王百搭赖子：常规禁单出，仅最后 1 张王先手可清手；选牌多义轻点胶囊一键切换。</view>

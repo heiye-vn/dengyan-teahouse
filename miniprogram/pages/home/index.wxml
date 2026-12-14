@@ -69,7 +69,7 @@
 
   <!-- 弹层 1：茶客名帖设置（内置 8 款茶馆头像 + 微信昵称快捷输入） -->
   <view wx:if="{{showProfileModal}}" class="sheet-mask" bindtap="closeAllModals">
-    <view class="sheet-card" catchtap="">
+    <view class="sheet-card" catchtap="noop">
       <text class="sheet-title">茶客名帖设置</text>
       <view class="field-label">昵称（可点击一键填入微信昵称）</view>
       <input
@@ -102,7 +102,7 @@
 
   <!-- 弹层 2：单人开茶局 / 建好友房 共享规则配置 -->
   <view wx:if="{{showQuickModal || showCreateModal}}" class="sheet-mask" bindtap="closeAllModals">
-    <view class="sheet-card" catchtap="">
+    <view class="sheet-card" catchtap="noop">
       <text class="sheet-title">{{showQuickModal ? '单人开茶局配置' : '创建微信好友房'}}</text>
 
       <view class="field-label">单桌人数（7–8 人自动切 2 副牌）</view>
@@ -164,7 +164,7 @@
 
   <!-- 弹层 3：输房号入座 -->
   <view wx:if="{{showJoinModal}}" class="sheet-mask" bindtap="closeAllModals">
-    <view class="sheet-card" catchtap="">
+    <view class="sheet-card" catchtap="noop">
       <text class="sheet-title">输入 6 位房间号</text>
       <input
         class="code-input"
@@ -180,7 +180,7 @@
 
   <!-- 弹层 4：云开发未配置温和指引 -->
   <view wx:if="{{showCloudGuideModal}}" class="sheet-mask" bindtap="closeAllModals">
-    <view class="sheet-card" catchtap="">
+    <view class="sheet-card" catchtap="noop">
       <text class="sheet-title">好友联机配置指引</text>
       <view class="guide-text">
         <text>当前工程使用占位云环境 ID（your-cloud-env-id），尚未绑定你的微信云开发：</text>
@@ -194,7 +194,7 @@
 
   <!-- 弹层 5：川味干瞪眼规则速览 -->
   <view wx:if="{{showRulesModal}}" class="sheet-mask" bindtap="closeAllModals">
-    <view class="sheet-card" catchtap="">
+    <view class="sheet-card" catchtap="noop">
       <text class="sheet-title">四川带赖子干瞪眼 · 规则速览</text>
       <scroll-view scroll-y class="rules-scroll">
         <view class="rule-item">

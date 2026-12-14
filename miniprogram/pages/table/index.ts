@@ -514,16 +514,32 @@ Page({
     wx.showToast({ title: muted ? '已静音' : '音效已开启', icon: 'none' });
   },
 
+  noop() {
+    // 阻止抽屉内部点击冒泡至遮罩层
+  },
+
   onToggleEmotePanel() {
     this.setData({ showEmotePanel: !this.data.showEmotePanel });
+  },
+
+  onCloseEmotePanel() {
+    this.setData({ showEmotePanel: false });
   },
 
   onToggleScoreDrawer() {
     this.setData({ showScoreDrawer: !this.data.showScoreDrawer });
   },
 
+  onCloseScoreDrawer() {
+    this.setData({ showScoreDrawer: false });
+  },
+
   onToggleRulesModal() {
     this.setData({ showRulesModal: !this.data.showRulesModal });
+  },
+
+  onCloseRulesModal() {
+    this.setData({ showRulesModal: false });
   },
 
   onCopyRoomCode() {
