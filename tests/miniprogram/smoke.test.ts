@@ -36,11 +36,32 @@ describe('miniprogram project integrity smoke tests', () => {
     }
   });
 
-  it('ships all 6 generated WAV sound effects and synced engine bundles', () => {
+  it('ships all 6 generated WAV sound effects, 35 voice callouts (<200KB each), and synced engine bundles', () => {
     for (const sfx of ['play.wav', 'pass.wav', 'draw.wav', 'bomb.wav', 'tick.wav', 'win.wav']) {
       const p = path.join(mpDir, 'assets/sfx', sfx);
       expect(fs.existsSync(p), `missing sfx ${sfx}`).toBe(true);
-      expect(fs.statSync(p).size).toBeGreaterThan(100);
+      const sz = fs.statSync(p).size;
+      expect(sz).toBeGreaterThan(100);
+      expect(sz).toBeLessThan(200 * 1024);
+    }
+
+    const voiceKeys = [
+      ...Array.from({ length: 15 }, (_, i) => `v_s_${i + 3}`),
+      ...Array.from({ length: 13 }, (_, i) => `v_p_${i + 3}`),
+      'v_straight',
+      'v_consec_pairs',
+      'v_bomb',
+      'v_joker_bomb',
+      'v_pass_1',
+      'v_pass_2',
+      'v_win',
+    ];
+    for (const key of voiceKeys) {
+      const p = path.join(mpDir, 'assets/voice', `${key}.m4a`);
+      expect(fs.existsSync(p), `missing voice ${key}.m4a`).toBe(true);
+      const sz = fs.statSync(p).size;
+      expect(sz).toBeGreaterThan(500);
+      expect(sz).toBeLessThan(200 * 1024);
     }
 
     const mpEngine = require(path.join(mpDir, 'engine/index.js'));

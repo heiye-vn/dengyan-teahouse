@@ -8,10 +8,13 @@ import {
   type RoomState,
   type TableViewState,
 } from '../engine/index';
-import type { IRoomService, TableStateListener } from './roomService';
+import {
+  getNextStepDelayMs,
+  type IRoomService,
+  type TableStateListener,
+} from './roomService';
 
-const AI_STEP_DELAY_MS = 850;
-const FALLBACK_DRIVER_EXTRA_MS = 2500;
+const FALLBACK_DRIVER_EXTRA_MS = 2800;
 const RETRY_TICK_MS = 1500;
 const RECONNECT_DELAY_MS = 2000;
 
@@ -340,10 +343,9 @@ export class CloudRoomService implements IRoomService {
     const isPrimary = this.isDesignatedDriver();
 
     if (currentSeat.type === 'AI' || currentSeat.autoPlay) {
-      // 主驱动 850ms 触发，非主驱动在线客户端 3350ms 兜底触发（防房主切后台死锁）
-      const delayMs = isPrimary
-        ? AI_STEP_DELAY_MS
-        : AI_STEP_DELAY_MS + FALLBACK_DRIVER_EXTRA_MS;
+      // 根据当前桌面牌型动态停留展示（1.15s–2.3s），非主驱动在线客户端再多留 2.8s 兜底
+      const baseDelay = getNextStepDelayMs(this.room);
+      const delayMs = isPrimary ? baseDelay : baseDelay + FALLBACK_DRIVER_EXTRA_MS;
       this.scheduleAiTick(expectedTurnSeq, delayMs);
     } else {
       const estimatedServerNow = Date.now() + this.serverOffsetMs;

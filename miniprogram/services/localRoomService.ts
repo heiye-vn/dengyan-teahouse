@@ -13,9 +13,11 @@ import {
   type TableViewState,
 } from '../engine/index';
 import { AI_NAMES } from '../utils/profile';
-import type { IRoomService, TableStateListener } from './roomService';
-
-const AI_STEP_DELAY_MS = 850;
+import {
+  getNextStepDelayMs,
+  type IRoomService,
+  type TableStateListener,
+} from './roomService';
 
 export class LocalRoomService implements IRoomService {
   readonly mode = 'LOCAL' as const;
@@ -109,6 +111,7 @@ export class LocalRoomService implements IRoomService {
     if (currentSeat.type === 'AI' || currentSeat.autoPlay) {
       const expectedSeq = this.room.turnSeq;
       const stepMode: 'AI' | 'TIMEOUT' = currentSeat.type === 'AI' ? 'AI' : 'TIMEOUT';
+      const delayMs = getNextStepDelayMs(this.room);
       this.aiTimer = setTimeout(() => {
         if (this.disposed || this.room.status !== 'PLAYING' || !this.secrets) return;
         if (this.room.turnSeq !== expectedSeq) return;
@@ -123,7 +126,7 @@ export class LocalRoomService implements IRoomService {
         this.secrets = result.secrets;
         this.hands = result.hands;
         this.emit();
-      }, AI_STEP_DELAY_MS);
+      }, delayMs);
     } else {
       const expectedSeq = this.room.turnSeq;
       const delayMs = Math.max(500, this.room.turnDeadline - Date.now() + 200);

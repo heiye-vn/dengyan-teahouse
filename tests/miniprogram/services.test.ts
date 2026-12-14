@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { CLOUD_ENV_ID, isCloudConfigured, EMOTE_PRESETS } from '../../miniprogram/config/env';
 import { computeOpponentSeats } from '../../miniprogram/utils/seatLayout';
+import { getVoiceKeyForPlay } from '../../miniprogram/utils/audio';
+import { getNextStepDelayMs } from '../../miniprogram/services/roomService';
 import { LocalRoomService } from '../../miniprogram/services/localRoomService';
-import type { SeatInfo, TableViewState } from '../../shared/engine/types';
+import type { PlayOption, SeatInfo, TableViewState } from '../../shared/engine/types';
 
 function makeDummySeats(count: number): SeatInfo[] {
   return Array.from({ length: count }, (_, i) => ({
@@ -82,14 +84,14 @@ describe('miniprogram config, layout & local service', () => {
     expect(latest!.myHand).toHaveLength(5);
     expect(latest!.room.currentTurnSeat).toBe(1);
 
-    // Advance AI timers so seats 1, 2, 3 act
-    await vi.advanceTimersByTimeAsync(1000);
+    // Advance AI timers (extended display duration >= 1800ms after a play)
+    await vi.advanceTimersByTimeAsync(2000);
     expect(latest!.room.turnSeq).toBeGreaterThan(2);
 
     // Enable autoPlay and let whole round finish automatically
     await service.toggleAutoPlay(true);
-    for (let i = 0; i < 120 && latest!.room.status === 'PLAYING'; i++) {
-      await vi.advanceTimersByTimeAsync(1000);
+    for (let i = 0; i < 160 && latest!.room.status === 'PLAYING'; i++) {
+      await vi.advanceTimersByTimeAsync(2500);
     }
     expect(latest!.room.status).toBe('ROUND_OVER');
     expect(latest!.room.roundSummary).toHaveLength(4);
@@ -119,5 +121,52 @@ describe('miniprogram config, layout & local service', () => {
     const snap = service.getSnapshot();
     expect(snap.room.turnDeadline).toBe(34000 + 25000);
     service.dispose();
+  });
+
+  it('maps every play pattern to its Chinese voice callout key and extends display delays', async () => {
+    const opt = (type: PlayOption['type'], primaryRank: PlayOption['primaryRank']): PlayOption => ({
+      type,
+      primaryRank,
+      length: 1,
+      resolvedRanks: [primaryRank],
+      wildcardBindings: [],
+      label: '',
+    });
+
+    expect(getVoiceKeyForPlay(opt('SINGLE', 4))).toBe('v_s_4');
+    expect(getVoiceKeyForPlay(opt('SINGLE', 15))).toBe('v_s_15');
+    expect(getVoiceKeyForPlay(opt('SINGLE', 17))).toBe('v_s_17');
+    expect(getVoiceKeyForPlay(opt('PAIR', 7))).toBe('v_p_7');
+    expect(getVoiceKeyForPlay(opt('STRAIGHT', 6))).toBe('v_straight');
+    expect(getVoiceKeyForPlay(opt('CONSECUTIVE_PAIRS', 5))).toBe('v_consec_pairs');
+    expect(getVoiceKeyForPlay(opt('BOMB', 8))).toBe('v_bomb');
+    expect(getVoiceKeyForPlay(opt('JOKER_BOMB', 17))).toBe('v_joker_bomb');
+
+    const svc = LocalRoomService.createQuickMatch({ nickName: '老大', avatarId: 'tea_01' });
+    await svc.startGame();
+    const snap = svc.getSnapshot();
+    expect(getNextStepDelayMs(snap.room)).toBe(1200);
+    expect(
+      getNextStepDelayMs({
+        ...snap.room,
+        passCount: 0,
+        lastPlay: { seatIndex: 0, option: opt('SINGLE', 4), cards: [] },
+      })
+    ).toBe(1800);
+    expect(
+      getNextStepDelayMs({
+        ...snap.room,
+        passCount: 0,
+        lastPlay: { seatIndex: 0, option: opt('BOMB', 8), cards: [] },
+      })
+    ).toBe(2300);
+    expect(
+      getNextStepDelayMs({
+        ...snap.room,
+        passCount: 1,
+        lastPlay: { seatIndex: 0, option: opt('SINGLE', 4), cards: [] },
+      })
+    ).toBe(1150);
+    svc.dispose();
   });
 });

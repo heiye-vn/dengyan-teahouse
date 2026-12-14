@@ -262,6 +262,11 @@
   row-gap: 8rpx;
   max-width: 380rpx;
   overflow: visible;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.played-cards--burst {
+  transform: scale(1.09);
 }
 
 .played-slot {

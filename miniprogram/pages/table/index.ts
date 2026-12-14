@@ -54,6 +54,8 @@ Page({
     playedOverlapRpx: -28,
     lastPlayOwner: '',
     lastPlayLabel: '',
+    playBurstOn: false,
+    leadBannerText: '',
     isRoundLead: true,
 
     // 本人状态与手牌
@@ -88,6 +90,8 @@ Page({
   _unsub: null as (() => void) | null,
   _countdownTimer: null as ReturnType<typeof setInterval> | null,
   _emoteClearTimer: null as ReturnType<typeof setTimeout> | null,
+  _settlementTimer: null as ReturnType<typeof setTimeout> | null,
+  _winVoiceTimer: null as ReturnType<typeof setTimeout> | null,
   _latestState: null as TableViewState | null,
   _prevTurnSeq: -1,
   _prevEmoteSeq: 0,
@@ -144,6 +148,14 @@ Page({
     if (this._emoteClearTimer) {
       clearTimeout(this._emoteClearTimer);
       this._emoteClearTimer = null;
+    }
+    if (this._settlementTimer) {
+      clearTimeout(this._settlementTimer);
+      this._settlementTimer = null;
+    }
+    if (this._winVoiceTimer) {
+      clearTimeout(this._winVoiceTimer);
+      this._winVoiceTimer = null;
     }
     // 防止安卓返回键/iOS侧滑返回时泄露定时器与云监听
     if (!this._exited) {
@@ -257,6 +269,39 @@ Page({
       .sort((a, b) => b.totalScore - a.totalScore)
       .map((s) => ({ ...s, avatar: getAvatarMeta(s.avatarId) }));
 
+    const isNewPlayCard =
+      this._prevTurnSeq !== room.turnSeq &&
+      Boolean(room.lastPlay) &&
+      room.passCount === 0;
+
+    // 结算弹窗在赢家打出最后一手后稍作停留（850ms），让同桌看清最后甩出的牌
+    let showSettlementNow = this.data.showSettlement;
+    if (room.status === 'ROUND_OVER') {
+      if (this._prevStatus !== 'ROUND_OVER') {
+        showSettlementNow = false;
+        if (this._settlementTimer) clearTimeout(this._settlementTimer);
+        this._settlementTimer = setTimeout(() => {
+          this._settlementTimer = null;
+          if (this._latestState?.room.status === 'ROUND_OVER') {
+            this.setData({ showSettlement: true });
+          }
+        }, 850);
+      }
+    } else {
+      showSettlementNow = false;
+      if (this._settlementTimer) {
+        clearTimeout(this._settlementTimer);
+        this._settlementTimer = null;
+      }
+    }
+
+    const turnSeat = room.seats[room.currentTurnSeat];
+    const leadBannerText = !room.lastPlay && turnSeat
+      ? room.currentTurnSeat === mySeatIndex
+        ? '轮到你先手出牌'
+        : `${turnSeat.nickName} 获得先手 · 正在思考...`
+      : '';
+
     this.setData({
       mode: state.mode,
       roomCode: room.roomCode,
@@ -269,6 +314,8 @@ Page({
       playedOverlapRpx,
       lastPlayOwner,
       lastPlayLabel,
+      playBurstOn: isNewPlayCard,
+      leadBannerText,
       isRoundLead: !room.lastPlay,
       mySeatIndex,
       mySeat,
@@ -280,9 +327,15 @@ Page({
       selectedIds: retainedSelected,
       canPass: isMyTurn && Boolean(room.lastPlay),
       scoreboard,
-      showSettlement: room.status === 'ROUND_OVER',
+      showSettlement: showSettlementNow,
       roundSummary: room.roundSummary,
     });
+
+    if (isNewPlayCard) {
+      setTimeout(() => {
+        this.setData({ playBurstOn: false });
+      }, 280);
+    }
 
     this.renderSeatZones(room, mySeatIndex);
     this.recomputePlayPreview(orderedHand, retainedSelected, room);
@@ -328,43 +381,42 @@ Page({
       | { playEffect?: (t: 'BOMB' | 'JOKER_BOMB' | 'WIN', label?: string) => void }
       | null;
 
-    if (room.status === 'ROUND_OVER' && this._prevStatus !== 'ROUND_OVER') {
-      if (room.winnerSeat === mySeatIndex) {
-        audioManager.play('win');
-        audioManager.vibrate('heavy');
-        fxComp?.playEffect?.('WIN', '茶局大胜');
-      } else {
-        audioManager.play('pass');
-      }
-      return;
-    }
+    const justFinished = room.status === 'ROUND_OVER' && this._prevStatus !== 'ROUND_OVER';
+    const turnChanged = room.turnSeq !== this._prevTurnSeq;
 
-    if (room.turnSeq === this._prevTurnSeq) return;
+    if (!turnChanged && !justFinished) return;
 
+    // 1. 先处理当步牌面语音叫牌与音效（包含最后一手清手牌或炸弹绝杀）
     if (!room.lastPlay) {
-      // 清桌摸牌
       audioManager.play('draw');
-      return;
-    }
-
-    // 若 passCount > 0 说明刚有人过牌
-    if (room.passCount > 0) {
-      audioManager.play('pass');
-      return;
-    }
-
-    const opt = room.lastPlay.option;
-    if (opt.type === 'JOKER_BOMB') {
-      audioManager.play('bomb');
-      audioManager.vibrate('heavy');
-      fxComp?.playEffect?.('JOKER_BOMB', opt.label);
-    } else if (opt.type === 'BOMB') {
-      audioManager.play('bomb');
-      audioManager.vibrate('heavy');
-      fxComp?.playEffect?.('BOMB', opt.label);
+    } else if (room.passCount > 0) {
+      audioManager.playPassVoice();
     } else {
-      audioManager.play('play');
-      audioManager.vibrate('light');
+      const opt = room.lastPlay.option;
+      audioManager.announcePlay(opt);
+      if (opt.type === 'JOKER_BOMB') {
+        audioManager.vibrate('heavy');
+        fxComp?.playEffect?.('JOKER_BOMB', opt.label);
+      } else if (opt.type === 'BOMB') {
+        audioManager.vibrate('heavy');
+        fxComp?.playEffect?.('BOMB', opt.label);
+      } else {
+        audioManager.vibrate('light');
+      }
+    }
+
+    // 2. 若本步直接分出胜负，稍作错峰播放胜利古筝与特效，不打断最后一手报牌
+    if (justFinished) {
+      if (this._winVoiceTimer) clearTimeout(this._winVoiceTimer);
+      this._winVoiceTimer = setTimeout(() => {
+        this._winVoiceTimer = null;
+        if (room.winnerSeat === mySeatIndex) {
+          audioManager.play('win');
+          audioManager.playVoice('v_win', 120);
+          audioManager.vibrate('heavy');
+          fxComp?.playEffect?.('WIN', '茶局大胜');
+        }
+      }, 650);
     }
   },
 

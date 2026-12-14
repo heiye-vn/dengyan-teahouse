@@ -66,7 +66,7 @@
     <view class="center-felt">
       <block wx:if="{{lastPlayCards.length > 0}}">
         <text class="play-owner">{{lastPlayOwner}} · {{lastPlayLabel}}</text>
-        <view class="played-cards">
+        <view class="played-cards {{playBurstOn ? 'played-cards--burst' : ''}}">
           <view
             wx:for="{{lastPlayCards}}"
             wx:key="id"
@@ -79,7 +79,7 @@
       </block>
       <view wx:else class="felt-empty">
         <text class="felt-watermark">瞪眼茶馆</text>
-        <text class="felt-hint">{{isMyTurn ? '轮到你先手出牌' : '等待先手出牌...'}}</text>
+        <text class="felt-hint">{{leadBannerText || (isMyTurn ? '轮到你先手出牌' : '等待先手出牌...')}}</text>
       </view>
     </view>
 
