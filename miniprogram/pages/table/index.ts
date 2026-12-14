@@ -54,7 +54,6 @@ Page({
     playedOverlapRpx: -28,
     lastPlayOwner: '',
     lastPlayLabel: '',
-    playBurstOn: false,
     leadBannerText: '',
     isRoundLead: true,
 
@@ -269,11 +268,6 @@ Page({
       .sort((a, b) => b.totalScore - a.totalScore)
       .map((s) => ({ ...s, avatar: getAvatarMeta(s.avatarId) }));
 
-    const isNewPlayCard =
-      this._prevTurnSeq !== room.turnSeq &&
-      Boolean(room.lastPlay) &&
-      room.passCount === 0;
-
     // 结算弹窗在赢家打出最后一手后稍作停留（850ms），让同桌看清最后甩出的牌
     let showSettlementNow = this.data.showSettlement;
     if (room.status === 'ROUND_OVER') {
@@ -314,7 +308,6 @@ Page({
       playedOverlapRpx,
       lastPlayOwner,
       lastPlayLabel,
-      playBurstOn: isNewPlayCard,
       leadBannerText,
       isRoundLead: !room.lastPlay,
       mySeatIndex,
@@ -330,12 +323,6 @@ Page({
       showSettlement: showSettlementNow,
       roundSummary: room.roundSummary,
     });
-
-    if (isNewPlayCard) {
-      setTimeout(() => {
-        this.setData({ playBurstOn: false });
-      }, 280);
-    }
 
     this.renderSeatZones(room, mySeatIndex);
     this.recomputePlayPreview(orderedHand, retainedSelected, room);

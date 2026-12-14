@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 离线合成 6 条更具真实扑克牌桌质感的茶馆 PCM WAV 音效（零外链依赖，单条 2–18KB）
+ * 离线合成 6 条温和克制的茶馆木质牌桌音效（低刺耳度、不抢人声报牌）
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -35,113 +35,100 @@ function writeWav(filename, samples) {
     const clamped = Math.max(-1, Math.min(1, samples[i]));
     buf.writeInt16LE(Math.round(clamped * 32767), 44 + i * 2);
   }
-
   fs.writeFileSync(path.join(outDir, filename), buf);
 }
 
-// 确定性伪随机，保证每次生成一致
-let rngSeed = 20261214;
+let seed = 7772026;
 function rand() {
-  rngSeed = (rngSeed * 1664525 + 1013904223) >>> 0;
-  return (rngSeed / 4294967296) * 2 - 1;
+  seed = (seed * 1664525 + 1013904223) >>> 0;
+  return (seed / 4294967296) * 2 - 1;
 }
 
 function synth(durationSec, fn) {
   const n = Math.floor(SAMPLE_RATE * durationSec);
   const arr = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    arr[i] = fn(i / SAMPLE_RATE, i);
-  }
+  for (let i = 0; i < n; i++) arr[i] = fn(i / SAMPLE_RATE);
   return arr;
 }
 
-// 一阶低通/高通组合，塑造纸牌刷声与木桌闷响
-function bandpass(samples, lowAlpha, highAlpha) {
+function lowpass(samples, alpha) {
   const out = new Float32Array(samples.length);
-  let lp = 0;
-  let hp = 0;
   let prev = 0;
   for (let i = 0; i < samples.length; i++) {
-    lp += lowAlpha * (samples[i] - lp);
-    hp = highAlpha * (hp + lp - prev);
-    prev = lp;
-    out[i] = hp;
+    prev += alpha * (samples[i] - prev);
+    out[i] = prev;
   }
   return out;
 }
 
-// 1. 出牌：纸牌刷出 + 落到绒布木桌的清脆拍牌声（音量克制不压人声报牌）
+// 1. 出牌：温润短促的绒布木桌轻拍（无尖锐电噪，点缀触感）
 {
-  const rawNoise = synth(0.14, (t) => {
-    const swish = Math.exp(-Math.pow((t - 0.018) / 0.016, 2)) * 0.45 * rand();
-    const snap = t >= 0.025 ? Math.exp(-(t - 0.025) * 75) * 0.65 * rand() : 0;
-    return swish + snap;
+  const body = synth(0.08, (t) => {
+    const env = Math.exp(-t * 68);
+    const wood = Math.sin(2 * Math.PI * (240 * Math.exp(-t * 18) + 115) * t);
+    const softTap = rand() * Math.exp(-t * 140) * 0.25;
+    return env * (0.45 * wood + softTap);
   });
-  const cardBody = bandpass(rawNoise, 0.42, 0.72);
-  const thud = synth(0.14, (t) => {
-    if (t < 0.024) return 0;
-    const dt = t - 0.024;
-    return Math.exp(-dt * 45) * 0.32 * Math.sin(2 * Math.PI * (190 * Math.exp(-dt * 12) + 85) * dt);
-  });
-  const mixed = cardBody.map((v, i) => v * 0.8 + thud[i]);
-  writeWav('play.wav', mixed);
+  writeWav('play.wav', lowpass(body, 0.35));
 }
 
-// 2. 过牌：轻柔茶馆木鱼轻敲
+// 2. 过牌：极轻柔低音木点
 writeWav(
   'pass.wav',
-  synth(0.11, (t) => {
-    const env = Math.exp(-t * 36);
-    return env * 0.35 * (Math.sin(2 * Math.PI * 340 * t) + 0.3 * Math.sin(2 * Math.PI * 680 * t));
-  })
+  lowpass(
+    synth(0.07, (t) => Math.exp(-t * 58) * 0.28 * Math.sin(2 * Math.PI * 260 * t)),
+    0.3
+  )
 );
 
-// 3. 摸牌：真实纸牌滑抽摩擦声
+// 3. 摸牌：轻柔短纸摩擦
+writeWav(
+  'draw.wav',
+  lowpass(
+    synth(0.09, (t) => Math.sin((Math.PI * t) / 0.09) * 0.24 * rand()),
+    0.22
+  )
+);
+
+// 4. 炸弹/王炸：温暖低沉的中国大鼓重击（去掉刺耳白噪）
 {
-  const raw = synth(0.12, (t) => {
-    const env = Math.sin((Math.PI * t) / 0.12) * Math.exp(-t * 10);
-    return env * 0.5 * rand();
+  const drum = synth(0.36, (t) => {
+    const env = Math.exp(-t * 8.5);
+    const skin = Math.sin(2 * Math.PI * (145 * Math.exp(-t * 9) + 52) * t);
+    const punch = Math.exp(-t * 48) * Math.sin(2 * Math.PI * 220 * t) * 0.4;
+    return env * 0.65 * skin + punch;
   });
-  writeWav('draw.wav', bandpass(raw, 0.55, 0.82));
+  writeWav('bomb.wav', lowpass(drum, 0.32));
 }
 
-// 4. 炸弹/王炸：饱满沉稳鼓雷 + 火星爆裂
-{
-  const crackNoise = bandpass(
-    synth(0.42, (t) => Math.exp(-t * 14) * rand()),
-    0.48,
-    0.76
-  );
-  const boom = synth(0.42, (t) => {
-    const env = Math.exp(-t * 6.5);
-    const sub = Math.sin(2 * Math.PI * (125 * Math.exp(-t * 5) + 42) * t);
-    const hit = Math.exp(-t * 38) * Math.sin(2 * Math.PI * 260 * t);
-    return env * 0.65 * sub + 0.35 * hit;
-  });
-  writeWav('bomb.wav', boom.map((v, i) => v + crackNoise[i] * 0.45));
-}
-
-// 5. 倒计时轻滴答
+// 5. 倒计时轻柔木滴答
 writeWav(
   'tick.wav',
-  synth(0.055, (t) => Math.exp(-t * 70) * 0.38 * Math.sin(2 * Math.PI * 920 * t))
+  lowpass(
+    synth(0.045, (t) => Math.exp(-t * 85) * 0.26 * Math.sin(2 * Math.PI * 660 * t)),
+    0.35
+  )
 );
 
-// 6. 胜利：明快五声古筝琶音 (C5-D5-E5-G5-A5-C6)
+// 6. 胜利：温润五声拨弦和弦 (C5-E5-G5-A5-C6)
 writeWav(
   'win.wav',
-  synth(0.65, (t) => {
-    const notes = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
-    let v = 0;
-    notes.forEach((freq, idx) => {
-      const dt = t - idx * 0.075;
-      if (dt >= 0) {
-        const env = Math.exp(-dt * 8.5);
-        v += env * 0.24 * (Math.sin(2 * Math.PI * freq * dt) + 0.32 * Math.sin(4 * Math.PI * freq * dt));
-      }
-    });
-    return v;
-  })
+  lowpass(
+    synth(0.68, (t) => {
+      const notes = [523.25, 659.25, 783.99, 880.0, 1046.5];
+      let v = 0;
+      notes.forEach((freq, idx) => {
+        const dt = t - idx * 0.08;
+        if (dt >= 0) {
+          const attack = Math.min(1, dt / 0.008);
+          const env = attack * Math.exp(-dt * 7.5);
+          v += env * 0.2 * (Math.sin(2 * Math.PI * freq * dt) + 0.22 * Math.sin(2 * Math.PI * freq * 2 * dt));
+        }
+      });
+      return v;
+    }),
+    0.45
+  )
 );
 
-console.log('[generate-sfx] Generated 6 enhanced WAV files in miniprogram/assets/sfx');
+console.log('[generate-sfx] Generated 6 warm wood-table WAV files in miniprogram/assets/sfx');

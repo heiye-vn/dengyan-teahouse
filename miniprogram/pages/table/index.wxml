@@ -33,8 +33,8 @@
           <text wx:if="{{item.isTurn}}" class="opp-timer">{{countdownSec}}s</text>
           <text wx:elif="{{item.seat.autoPlay}}" class="opp-tag">托管</text>
         </view>
+        <text class="opp-action {{item.seat.lastActionText ? '' : 'opp-action--empty'}}">{{item.seat.lastActionText || '·'}}</text>
       </view>
-      <text wx:if="{{item.seat.lastActionText}}" class="opp-action">{{item.seat.lastActionText}}</text>
     </view>
   </view>
 
@@ -58,7 +58,7 @@
           <text wx:if="{{item.isTurn}}" class="opp-timer">{{countdownSec}}s</text>
           <text wx:elif="{{item.seat.autoPlay}}" class="opp-tag">托管</text>
         </view>
-        <text wx:if="{{item.seat.lastActionText}}" class="opp-action">{{item.seat.lastActionText}}</text>
+        <text class="opp-action {{item.seat.lastActionText ? '' : 'opp-action--empty'}}">{{item.seat.lastActionText || '·'}}</text>
       </view>
     </view>
 
@@ -66,7 +66,7 @@
     <view class="center-felt">
       <block wx:if="{{lastPlayCards.length > 0}}">
         <text class="play-owner">{{lastPlayOwner}} · {{lastPlayLabel}}</text>
-        <view class="played-cards {{playBurstOn ? 'played-cards--burst' : ''}}">
+        <view class="played-cards">
           <view
             wx:for="{{lastPlayCards}}"
             wx:key="id"
@@ -101,7 +101,7 @@
           <text wx:if="{{item.isTurn}}" class="opp-timer">{{countdownSec}}s</text>
           <text wx:elif="{{item.seat.autoPlay}}" class="opp-tag">托管</text>
         </view>
-        <text wx:if="{{item.seat.lastActionText}}" class="opp-action">{{item.seat.lastActionText}}</text>
+        <text class="opp-action {{item.seat.lastActionText ? '' : 'opp-action--empty'}}">{{item.seat.lastActionText || '·'}}</text>
       </view>
     </view>
   </view>

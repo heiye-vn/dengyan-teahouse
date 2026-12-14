@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
- * 批量生成 35 条清晰中文报牌语音（macOS Tingting -> 裁剪首尾静音 -> 轻量 AAC .m4a）
- * 单条约 3–7 KB，全套合计 < 220 KB，完全满足微信小程序单资源 < 200KB 规范。
+ * 使用微软神经网络真人级中文音色 zh-CN-XiaoxiaoNeural 批量生成 35 条报牌语音：
+ * MP3 -> 24kHz PCM WAV -> 裁剪首尾静音（零延迟出声） -> 高清 AAC 48kbps .m4a
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +14,13 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const outDir = path.resolve(__dirname, '../miniprogram/assets/voice');
 fs.mkdirSync(outDir, { recursive: true });
+
+// 支持从环境变量指定 msedge-tts 模块路径（便于无需写入项目依赖即可离线复用）
+const require = createRequire(import.meta.url);
+const msedgePath = process.env.MSEDGE_TTS_PATH || 'msedge-tts';
+const { MsEdgeTTS, OUTPUT_FORMAT } = require(msedgePath);
+
+const VOICE_NAME = 'zh-CN-XiaoxiaoNeural';
 
 const VOICE_MAP = [
   // 单张 3..A, 2, 小王, 大王
@@ -48,21 +56,19 @@ const VOICE_MAP = [
   // 牌型与动作
   ['v_straight', '顺子'],
   ['v_consec_pairs', '连对'],
-  ['v_bomb', '炸弹'],
-  ['v_joker_bomb', '王炸'],
+  ['v_bomb', '炸弹！'],
+  ['v_joker_bomb', '王炸！'],
   ['v_pass_1', '过'],
   ['v_pass_2', '不要'],
-  ['v_win', '赢了'],
+  ['v_win', '赢啦！'],
 ];
 
-/** 裁剪 16-bit mono PCM WAV 的首尾静音，保留 25ms 缓冲让报牌零延迟出声 */
 function trimWavSilence(inputWavPath, outputWavPath) {
   const buf = fs.readFileSync(inputWavPath);
-  // 定位 data chunk
   let pos = 12;
   let dataOffset = -1;
   let dataSize = 0;
-  let sampleRate = 22050;
+  let sampleRate = 24000;
   while (pos + 8 <= buf.length) {
     const id = buf.toString('ascii', pos, pos + 4);
     const size = buf.readUInt32LE(pos + 4);
@@ -81,7 +87,7 @@ function trimWavSilence(inputWavPath, outputWavPath) {
   }
 
   const numSamples = Math.floor(dataSize / 2);
-  const threshold = 420; // ~ -38dB
+  const threshold = 360;
   let first = 0;
   let last = numSamples - 1;
   while (first < numSamples && Math.abs(buf.readInt16LE(dataOffset + first * 2)) < threshold) {
@@ -91,9 +97,10 @@ function trimWavSilence(inputWavPath, outputWavPath) {
     last--;
   }
 
-  const pad = Math.floor(sampleRate * 0.025);
-  const startIdx = Math.max(0, first - pad);
-  const endIdx = Math.min(numSamples - 1, last + pad * 2);
+  const padStart = Math.floor(sampleRate * 0.02);
+  const padEnd = Math.floor(sampleRate * 0.06);
+  const startIdx = Math.max(0, first - padStart);
+  const endIdx = Math.min(numSamples - 1, last + padEnd);
   const trimmedCount = Math.max(1, endIdx - startIdx + 1);
   const trimmedDataSize = trimmedCount * 2;
 
@@ -116,46 +123,64 @@ function trimWavSilence(inputWavPath, outputWavPath) {
   fs.writeFileSync(outputWavPath, out);
 }
 
-const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dengyan-voice-'));
-let totalBytes = 0;
+async function synthOne(tmpDir, key, text) {
+  const itemDir = path.join(tmpDir, key);
+  fs.mkdirSync(itemDir, { recursive: true });
+  const tts = new MsEdgeTTS();
+  await tts.setMetadata(VOICE_NAME, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+  const { audioFilePath } = await tts.toFile(itemDir, text, { rate: '+6%' });
+  if (typeof tts.close === 'function') tts.close();
 
-try {
-  for (const [key, text] of VOICE_MAP) {
-    const rawWav = path.join(tmpDir, `${key}_raw.wav`);
-    const trimmedWav = path.join(tmpDir, `${key}_trim.wav`);
-    const finalM4a = path.join(outDir, `${key}.m4a`);
+  const rawWav = path.join(itemDir, 'raw.wav');
+  const trimWav = path.join(itemDir, 'trim.wav');
+  const finalM4a = path.join(outDir, `${key}.m4a`);
 
-    execFileSync('say', [
-      '-v',
-      'Tingting',
-      '-r',
-      '210',
-      '--file-format=WAVE',
-      '--data-format=LEI16@22050',
-      '-o',
-      rawWav,
-      text,
-    ]);
+  execFileSync('afconvert', ['-f', 'WAVE', '-d', 'LEI16@24000', audioFilePath, rawWav]);
+  trimWavSilence(rawWav, trimWav);
+  execFileSync('afconvert', ['-f', 'm4af', '-d', 'aac', '-b', '48000', trimWav, finalM4a]);
 
-    trimWavSilence(rawWav, trimmedWav);
-
-    execFileSync('afconvert', [
-      '-f',
-      'm4af',
-      '-d',
-      'aac',
-      '-b',
-      '32000',
-      trimmedWav,
-      finalM4a,
-    ]);
-
-    totalBytes += fs.statSync(finalM4a).size;
-  }
-} finally {
-  fs.rmSync(tmpDir, { recursive: true, force: true });
+  return fs.statSync(finalM4a).size;
 }
 
-console.log(
-  `[generate-voices] Generated ${VOICE_MAP.length} M4A voice callouts in miniprogram/assets/voice (total ${(totalBytes / 1024).toFixed(1)} KB)`
-);
+async function main() {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dengyan-neural-voice-'));
+  let totalBytes = 0;
+
+  try {
+    // 适度并发（5 路）快速生成，带单条重试保证 100% 成功
+    const queue = VOICE_MAP.slice();
+    const workers = Array.from({ length: 5 }, async () => {
+      while (queue.length > 0) {
+        const next = queue.shift();
+        if (!next) break;
+        const [key, text] = next;
+        let lastErr;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            const sz = await synthOne(tmpDir, key, text);
+            totalBytes += sz;
+            lastErr = null;
+            break;
+          } catch (err) {
+            lastErr = err;
+            await new Promise((r) => setTimeout(r, 400));
+          }
+        }
+        if (lastErr) throw lastErr;
+      }
+    });
+    await Promise.all(workers);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  console.log(
+    `[generate-voices] Generated ${VOICE_MAP.length} ${VOICE_NAME} M4A callouts (total ${(totalBytes / 1024).toFixed(1)} KB)`
+  );
+  process.exit(0);
+}
+
+main().catch((err) => {
+  console.error('[generate-voices] Failed:', err);
+  process.exit(1);
+});

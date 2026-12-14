@@ -78,7 +78,7 @@ class AudioManager {
       if (!ctx) {
         ctx = wx.createInnerAudioContext();
         ctx.src = `/assets/sfx/${kind}.wav`;
-        ctx.volume = kind === 'play' || kind === 'pass' ? 0.65 : 0.85;
+        ctx.volume = kind === 'play' || kind === 'pass' ? 0.42 : 0.72;
         this.contexts.set(kind, ctx);
       }
       ctx.stop();
