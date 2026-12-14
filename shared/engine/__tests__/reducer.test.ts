@@ -224,38 +224,50 @@ describe('reducer module', () => {
     expect(state.room.seats[2].lastActionText).toContain('4');
   });
 
-  it('computes zero-sum scores with bomb multipliers, personal spring, cap, and next dealer rotation', () => {
-    const room = makeRoom(3, { baseScore: 1, maxMultiplier: 32 });
+  it('computes zero-sum scores with 1-card safe zone, bomb/spring multipliers, and per-player score cap', () => {
+    const room = makeRoom(4, { baseScore: 1, maxScoreCap: 40, oneCardSafe: true });
     const base = startRound(room, () => 0.5, 1000);
 
-    // Simulate 4 bombs -> globalMultiplier = 16; seat 1 played 0 times (spring -> 32, capped at 32); seat 2 played 1 time (mult 16)
-    base.room.multiplier = 16;
-    base.room.bombCount = 4;
+    // 2 bombs -> globalMultiplier = 4
+    // seat 1: 5 cards, playCount=0 (spring x2 -> mult 8 -> raw 40 -> capped 40)
+    // seat 2: 3 cards, playCount=1 (mult 4 -> raw 12)
+    // seat 3: 1 card, playCount=2 -> SAFE ZONE -> 0 loss!
+    base.room.multiplier = 4;
+    base.room.bombCount = 2;
     base.room.seats[0].playCount = 3;
     base.room.seats[1].playCount = 0; // spring
-    base.room.seats[2].playCount = 1; // no spring
+    base.room.seats[2].playCount = 1;
+    base.room.seats[3].playCount = 2;
     const finalHands: Record<number, Card[]> = {
       0: [],
-      1: [c(3), c(4), c(5)], // 3 cards * 32 = 96
-      2: [c(6), c(7)], // 2 cards * 16 = 32
+      1: [c(3), c(4), c(5), c(6), c(7)], // 5 * 8 = 40
+      2: [c(8), c(9), c(10)], // 3 * 4 = 12
+      3: [c(11)], // 1 card -> safe zone = 0
     };
 
     const { summary, updatedSeats } = computeRoundSummary(base.room, finalHands, 0);
     expect(summary.find((x) => x.seatIndex === 1)?.isSpring).toBe(true);
-    expect(summary.find((x) => x.seatIndex === 1)?.effectiveMultiplier).toBe(32);
-    expect(summary.find((x) => x.seatIndex === 1)?.scoreDelta).toBe(-96);
-    expect(summary.find((x) => x.seatIndex === 2)?.scoreDelta).toBe(-32);
-    expect(summary.find((x) => x.seatIndex === 0)?.scoreDelta).toBe(128);
+    expect(summary.find((x) => x.seatIndex === 1)?.scoreDelta).toBe(-40);
+    expect(summary.find((x) => x.seatIndex === 2)?.scoreDelta).toBe(-12);
+    expect(summary.find((x) => x.seatIndex === 3)?.isSafeZone).toBe(true);
+    expect(summary.find((x) => x.seatIndex === 3)?.scoreDelta).toBe(0);
+    expect(summary.find((x) => x.seatIndex === 0)?.scoreDelta).toBe(52);
     expect(updatedSeats.reduce((acc, s) => acc + s.totalScore, 0)).toBe(0);
 
-    // Verify cap=32 clamps 64 -> 32, whereas cap=0 does not clamp
-    base.room.multiplier = 32;
+    // 3 bombs (globalMultiplier=8): seat 1 raw 5*16=80 -> clamped to 40 when maxScoreCap=40
+    base.room.multiplier = 8;
     const capped = computeRoundSummary(base.room, finalHands, 0);
-    expect(capped.summary.find((x) => x.seatIndex === 1)?.effectiveMultiplier).toBe(32);
+    expect(capped.summary.find((x) => x.seatIndex === 1)?.scoreDelta).toBe(-40);
+    expect(capped.summary.find((x) => x.seatIndex === 2)?.scoreDelta).toBe(-24);
+    expect(capped.summary.find((x) => x.seatIndex === 0)?.scoreDelta).toBe(64);
 
-    base.room.config.maxMultiplier = 0;
+    // Uncapped (maxScoreCap=0) & safe zone off (oneCardSafe=false)
+    base.room.config.maxScoreCap = 0;
+    base.room.config.oneCardSafe = false;
     const uncapped = computeRoundSummary(base.room, finalHands, 0);
-    expect(uncapped.summary.find((x) => x.seatIndex === 1)?.effectiveMultiplier).toBe(64);
+    expect(uncapped.summary.find((x) => x.seatIndex === 1)?.scoreDelta).toBe(-80);
+    expect(uncapped.summary.find((x) => x.seatIndex === 3)?.isSafeZone).toBe(false);
+    expect(uncapped.summary.find((x) => x.seatIndex === 3)?.scoreDelta).toBe(-8);
   });
 
   it('completes full AI self-play simulations for 2, 4, and 8 players with zero-sum scores', () => {

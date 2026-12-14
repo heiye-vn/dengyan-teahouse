@@ -49,7 +49,8 @@ var DEFAULT_ROOM_CONFIG = {
   maxPlayers: 4,
   deckCount: 1,
   drawMode: "WINNER_ONLY",
-  maxMultiplier: 32,
+  maxScoreCap: 40,
+  oneCardSafe: true,
   baseScore: 1,
   turnTimeoutSec: 25
 };
@@ -864,19 +865,24 @@ function startRound(room, rng = Math.random, now = Date.now()) {
   return { room: nextRoom, secrets, hands, event: "STARTED" };
 }
 function computeRoundSummary(room, hands, winnerSeat) {
-  const { baseScore, maxMultiplier } = room.config;
+  const { baseScore } = room.config;
+  const oneCardSafe = room.config.oneCardSafe !== false;
+  const scoreCap = typeof room.config.maxScoreCap === "number" ? room.config.maxScoreCap : 40;
   const globalMultiplier = room.multiplier;
   let totalWinPoints = 0;
   const rawLosses = /* @__PURE__ */ new Map();
   for (const seat of room.seats) {
     if (seat.seatIndex === winnerSeat) continue;
     const remain = (hands[seat.seatIndex] ?? []).length;
-    const isSpring = seat.playCount === 0;
-    const rawMult = globalMultiplier * (isSpring ? 2 : 1);
-    const effMult = maxMultiplier > 0 ? Math.min(maxMultiplier, rawMult) : rawMult;
-    const loss = baseScore * remain * effMult;
+    const isSafeZone = oneCardSafe && remain === 1;
+    const isSpring = !isSafeZone && seat.playCount === 0;
+    const effMult = globalMultiplier * (isSpring ? 2 : 1);
+    let loss = isSafeZone ? 0 : baseScore * remain * effMult;
+    if (!isSafeZone && scoreCap > 0) {
+      loss = Math.min(scoreCap, loss);
+    }
     totalWinPoints += loss;
-    rawLosses.set(seat.seatIndex, { loss, isSpring, effMult, remain });
+    rawLosses.set(seat.seatIndex, { loss, isSpring, isSafeZone, effMult, remain });
   }
   const updatedSeats = [];
   const summary = [];
@@ -896,13 +902,14 @@ function computeRoundSummary(room, hands, winnerSeat) {
         isWinner: true,
         remainingCards: 0,
         isSpring: false,
-        effectiveMultiplier: maxMultiplier > 0 ? Math.min(maxMultiplier, globalMultiplier) : globalMultiplier,
+        isSafeZone: false,
+        effectiveMultiplier: globalMultiplier,
         scoreDelta: totalWinPoints,
         totalScore
       });
     } else {
       const info = rawLosses.get(seat.seatIndex);
-      const scoreDelta = -info.loss;
+      const scoreDelta = info.loss === 0 ? 0 : -info.loss;
       const totalScore = seat.totalScore + scoreDelta;
       updatedSeats.push({
         ...seat,
@@ -916,6 +923,7 @@ function computeRoundSummary(room, hands, winnerSeat) {
         isWinner: false,
         remainingCards: info.remain,
         isSpring: info.isSpring,
+        isSafeZone: info.isSafeZone,
         effectiveMultiplier: info.effMult,
         scoreDelta,
         totalScore

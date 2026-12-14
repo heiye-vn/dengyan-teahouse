@@ -130,12 +130,18 @@
         <view class="pill {{formDrawMode === 'ALL_PLAYERS' ? 'pill--active' : ''}}" data-mode="ALL_PLAYERS" bindtap="onPickDrawMode">全员各摸 1 张</view>
       </view>
 
-      <view class="field-label">单局倍率封顶</view>
+      <view class="field-label">剩 1 张安全区（免扣分）</view>
+      <view class="pill-row">
+        <view class="pill {{formOneCardSafe ? 'pill--active' : ''}}" data-safe="1" bindtap="onPickSafeZone">开启安全区 (默认)</view>
+        <view class="pill {{!formOneCardSafe ? 'pill--active' : ''}}" data-safe="0" bindtap="onPickSafeZone">关闭（剩1张照扣）</view>
+      </view>
+
+      <view class="field-label">单人单局封顶（炸弹/春天翻倍上限）</view>
       <view class="pill-row">
         <view
           wx:for="{{capOptions}}"
           wx:key="value"
-          class="pill {{formMaxMultiplier === item.value ? 'pill--active' : ''}}"
+          class="pill {{formMaxScoreCap === item.value ? 'pill--active' : ''}}"
           data-cap="{{item.value}}"
           bindtap="onPickCap"
         >
@@ -210,8 +216,8 @@
           <text class="rule-p">大小王可百搭凑对子、顺子、连对、炸弹；正常不能单出王（仅剩最后 1 张王且先手时可兜底清手）。选牌有多义时轻点出牌上方胶囊一键切换。</text>
         </view>
         <view class="rule-item">
-          <text class="rule-h">4. 炸弹与倍率</text>
-          <text class="rule-p">3 张及以上同点为炸弹（允许赖子突破 4/8 张上限，张数多压张数少），双王/多王炸稳压一切普通炸弹。每出炸弹/王炸全局 ×2，全程未出牌（春天）个人再 ×2。</text>
+          <text class="rule-h">4. 炸弹、安全区与封顶记分</text>
+          <text class="rule-p">3 张及以上同点为炸弹（允许赖子叠加），双王/多王炸稳压一切普通炸弹。每出炸弹/王炸全局 ×2，全程未出牌（春天）个人再 ×2；开启安全区时剩 1 张牌免扣分，剩 2 张及以上按张数 × 倍率计分并受单人单局封顶保护（默认 40 分）。</text>
         </view>
       </scroll-view>
       <button class="sheet-btn" bindtap="closeAllModals">明白了</button>

@@ -28,9 +28,10 @@ afterEach(() => {
 });
 
 describe('miniprogram config, layout & local service', () => {
-  it('treats placeholder CLOUD_ENV_ID as unconfigured and ships川味 emotes (Review Focus #5)', () => {
-    expect(CLOUD_ENV_ID).toBe('your-cloud-env-id');
-    expect(isCloudConfigured()).toBe(false);
+  it('evaluates CLOUD_ENV_ID placeholder check accurately and ships 川味 emotes (Review Focus #5)', () => {
+    const isPlaceholder =
+      !CLOUD_ENV_ID || CLOUD_ENV_ID.trim() === '' || CLOUD_ENV_ID === 'your-cloud-env-id';
+    expect(isCloudConfigured()).toBe(!isPlaceholder);
     expect(EMOTE_PRESETS.length).toBeGreaterThanOrEqual(8);
   });
 

@@ -118,6 +118,11 @@
   color: #F4DC9E;
 }
 
+.tag--safe {
+  background: #2D7A5E;
+  color: #E8F8F0;
+}
+
 .tag--spring {
   background: #B8332A;
   color: #FAF6EE;
@@ -146,6 +151,10 @@
 
 .delta--neg {
   color: #B8332A;
+}
+
+.delta--zero {
+  color: #2D7A5E;
 }
 
 .total {

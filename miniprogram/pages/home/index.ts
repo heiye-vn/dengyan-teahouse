@@ -31,15 +31,16 @@ Page({
     // 建房 / 单机配置表单
     playerCountOptions: [2, 3, 4, 5, 6, 7, 8],
     capOptions: [
-      { value: 16, label: '16倍' },
-      { value: 32, label: '32倍' },
-      { value: 64, label: '64倍' },
+      { value: 20, label: '20分' },
+      { value: 40, label: '40分' },
+      { value: 80, label: '80分' },
       { value: 0, label: '不封顶' },
     ],
     formMaxPlayers: 4,
     formDeckCount: 1 as 1 | 2,
     formDrawMode: 'WINNER_ONLY' as DrawMode,
-    formMaxMultiplier: 32 as 0 | 16 | 32 | 64,
+    formOneCardSafe: true,
+    formMaxScoreCap: 40 as 0 | 20 | 40 | 80,
     joinRoomCode: '',
     busy: false,
   },
@@ -168,9 +169,14 @@ Page({
     this.setData({ formDrawMode: mode });
   },
 
+  onPickSafeZone(e: WechatMiniprogram.BaseEvent) {
+    const enabled = String(e.currentTarget.dataset.safe) === '1';
+    this.setData({ formOneCardSafe: enabled });
+  },
+
   onPickCap(e: WechatMiniprogram.BaseEvent) {
-    const cap = Number(e.currentTarget.dataset.cap) as 0 | 16 | 32 | 64;
-    this.setData({ formMaxMultiplier: cap });
+    const cap = Number(e.currentTarget.dataset.cap) as 0 | 20 | 40 | 80;
+    this.setData({ formMaxScoreCap: cap });
   },
 
   onJoinCodeInput(e: WechatMiniprogram.Input) {
@@ -190,7 +196,8 @@ Page({
         maxPlayers: this.data.formMaxPlayers,
         deckCount: this.data.formDeckCount,
         drawMode: this.data.formDrawMode,
-        maxMultiplier: this.data.formMaxMultiplier,
+        oneCardSafe: this.data.formOneCardSafe,
+        maxScoreCap: this.data.formMaxScoreCap,
       };
       const service = LocalRoomService.createQuickMatch(profile, config);
       setActiveRoomService(service);
@@ -218,7 +225,8 @@ Page({
         maxPlayers: this.data.formMaxPlayers,
         deckCount: this.data.formDeckCount,
         drawMode: this.data.formDrawMode,
-        maxMultiplier: this.data.formMaxMultiplier,
+        oneCardSafe: this.data.formOneCardSafe,
+        maxScoreCap: this.data.formMaxScoreCap,
       });
       setActiveRoomService(service);
       this.closeAllModals();

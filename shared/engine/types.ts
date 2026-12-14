@@ -81,8 +81,12 @@ export interface RoomConfig {
   deckCount: 1 | 2;
   /** 摸牌规则 */
   drawMode: DrawMode;
-  /** 单输家倍率封顶：0 表示不封顶 */
-  maxMultiplier: 0 | 16 | 32 | 64;
+  /** 单人单局最高扣分封顶（0 表示不封顶；默认 40 分，按 1 分=0.1 元即 4 元封顶） */
+  maxScoreCap: 0 | 20 | 40 | 80;
+  /** 剩 1 张牌进入安全区免扣分（默认开启） */
+  oneCardSafe: boolean;
+  /** 兼容旧版倍率封顶字段（可选，未设 maxScoreCap 时回退） */
+  maxMultiplier?: 0 | 16 | 32 | 64;
   /** 基础底分 */
   baseScore: number;
   /** 每回合思考倒计时（秒） */
@@ -93,7 +97,8 @@ export const DEFAULT_ROOM_CONFIG: RoomConfig = {
   maxPlayers: 4,
   deckCount: 1,
   drawMode: 'WINNER_ONLY',
-  maxMultiplier: 32,
+  maxScoreCap: 40,
+  oneCardSafe: true,
   baseScore: 1,
   turnTimeoutSec: 25,
 };
@@ -131,6 +136,8 @@ export interface RoundSummaryItem {
   isWinner: boolean;
   remainingCards: number;
   isSpring: boolean;
+  /** 剩 1 张牌进入安全区免扣分 */
+  isSafeZone: boolean;
   effectiveMultiplier: number;
   scoreDelta: number;
   totalScore: number;

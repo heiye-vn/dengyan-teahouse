@@ -151,27 +151,35 @@ export function startRound(
   return { room: nextRoom, secrets, hands, event: 'STARTED' };
 }
 
-/** 计算单局零和结算与累计积分 */
+/** 计算单局零和结算与累计积分（支持剩 1 张安全区免扣分 + 单人单局封顶） */
 export function computeRoundSummary(
   room: RoomState,
   hands: Record<number, Card[]>,
   winnerSeat: number
 ): { summary: RoundSummaryItem[]; updatedSeats: SeatInfo[] } {
-  const { baseScore, maxMultiplier } = room.config;
+  const { baseScore } = room.config;
+  const oneCardSafe = room.config.oneCardSafe !== false;
+  const scoreCap = typeof room.config.maxScoreCap === 'number' ? room.config.maxScoreCap : 40;
   const globalMultiplier = room.multiplier;
 
   let totalWinPoints = 0;
-  const rawLosses = new Map<number, { loss: number; isSpring: boolean; effMult: number; remain: number }>();
+  const rawLosses = new Map<
+    number,
+    { loss: number; isSpring: boolean; isSafeZone: boolean; effMult: number; remain: number }
+  >();
 
   for (const seat of room.seats) {
     if (seat.seatIndex === winnerSeat) continue;
     const remain = (hands[seat.seatIndex] ?? []).length;
-    const isSpring = seat.playCount === 0;
-    const rawMult = globalMultiplier * (isSpring ? 2 : 1);
-    const effMult = maxMultiplier > 0 ? Math.min(maxMultiplier, rawMult) : rawMult;
-    const loss = baseScore * remain * effMult;
+    const isSafeZone = oneCardSafe && remain === 1;
+    const isSpring = !isSafeZone && seat.playCount === 0;
+    const effMult = globalMultiplier * (isSpring ? 2 : 1);
+    let loss = isSafeZone ? 0 : baseScore * remain * effMult;
+    if (!isSafeZone && scoreCap > 0) {
+      loss = Math.min(scoreCap, loss);
+    }
     totalWinPoints += loss;
-    rawLosses.set(seat.seatIndex, { loss, isSpring, effMult, remain });
+    rawLosses.set(seat.seatIndex, { loss, isSpring, isSafeZone, effMult, remain });
   }
 
   const updatedSeats: SeatInfo[] = [];
@@ -193,13 +201,14 @@ export function computeRoundSummary(
         isWinner: true,
         remainingCards: 0,
         isSpring: false,
-        effectiveMultiplier: maxMultiplier > 0 ? Math.min(maxMultiplier, globalMultiplier) : globalMultiplier,
+        isSafeZone: false,
+        effectiveMultiplier: globalMultiplier,
         scoreDelta: totalWinPoints,
         totalScore,
       });
     } else {
       const info = rawLosses.get(seat.seatIndex)!;
-      const scoreDelta = -info.loss;
+      const scoreDelta = info.loss === 0 ? 0 : -info.loss;
       const totalScore = seat.totalScore + scoreDelta;
       updatedSeats.push({
         ...seat,
@@ -213,6 +222,7 @@ export function computeRoundSummary(
         isWinner: false,
         remainingCards: info.remain,
         isSpring: info.isSpring,
+        isSafeZone: info.isSafeZone,
         effectiveMultiplier: info.effMult,
         scoreDelta,
         totalScore,
@@ -220,7 +230,7 @@ export function computeRoundSummary(
     }
   }
 
-  // 结算列表按胜者优先、累计总分降序便于展示
+  // 结算列表按胜者优先、单局得失分降序便于展示
   summary.sort((a, b) => {
     if (a.isWinner !== b.isWinner) return a.isWinner ? -1 : 1;
     return b.scoreDelta - a.scoreDelta;

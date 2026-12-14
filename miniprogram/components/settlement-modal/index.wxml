@@ -20,15 +20,16 @@
           <view class="name-line">
             <text class="name">{{item.nickName}}</text>
             <text wx:if="{{item.isWinner}}" class="tag tag--win">胜</text>
+            <text wx:elif="{{item.isSafeZone}}" class="tag tag--safe">安全区</text>
             <text wx:if="{{item.isSpring}}" class="tag tag--spring">春天 ×2</text>
           </view>
           <text class="meta">
-            {{item.isWinner ? '清手获胜 · 下局坐庄' : '余 ' + item.remainingCards + ' 张 · ' + item.effectiveMultiplier + ' 倍'}}
+            {{item.isWinner ? '清手获胜 · 下局坐庄' : item.isSafeZone ? '余 1 张 · 安全区免扣分' : '余 ' + item.remainingCards + ' 张 · ' + item.effectiveMultiplier + ' 倍'}}
           </text>
         </view>
         <view class="score-col">
-          <text class="delta {{item.scoreDelta >= 0 ? 'delta--pos' : 'delta--neg'}}">
-            {{item.scoreDelta >= 0 ? '+' + item.scoreDelta : item.scoreDelta}}
+          <text class="delta {{item.scoreDelta > 0 ? 'delta--pos' : item.scoreDelta < 0 ? 'delta--neg' : 'delta--zero'}}">
+            {{item.scoreDelta > 0 ? '+' + item.scoreDelta : item.scoreDelta}}
           </text>
           <text class="total">累计 {{item.totalScore >= 0 ? '+' + item.totalScore : item.totalScore}}</text>
         </view>

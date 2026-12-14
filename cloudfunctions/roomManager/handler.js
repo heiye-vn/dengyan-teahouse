@@ -1,4 +1,4 @@
-const crypto = require('node:crypto');
+const crypto = require('crypto');
 
 const AI_NAMES = [
   '茶博士',
@@ -15,7 +15,8 @@ const DEFAULT_CONFIG = {
   maxPlayers: 4,
   deckCount: 1,
   drawMode: 'WINNER_ONLY',
-  maxMultiplier: 32,
+  maxScoreCap: 40,
+  oneCardSafe: true,
   baseScore: 1,
   turnTimeoutSec: 25,
 };
@@ -40,12 +41,15 @@ function normalizeConfig(input) {
   const defaultDeck = maxPlayers >= 7 ? 2 : 1;
   const deckCount = raw.deckCount === 1 || raw.deckCount === 2 ? raw.deckCount : defaultDeck;
   const drawMode = raw.drawMode === 'ALL_PLAYERS' ? 'ALL_PLAYERS' : 'WINNER_ONLY';
-  const maxMultiplier = [0, 16, 32, 64].includes(Number(raw.maxMultiplier))
-    ? Number(raw.maxMultiplier)
-    : DEFAULT_CONFIG.maxMultiplier;
+  const rawCap = raw.maxScoreCap;
+  const maxScoreCap =
+    rawCap !== undefined && [0, 20, 40, 80].includes(Number(rawCap))
+      ? Number(rawCap)
+      : DEFAULT_CONFIG.maxScoreCap;
+  const oneCardSafe = raw.oneCardSafe === undefined ? DEFAULT_CONFIG.oneCardSafe : Boolean(raw.oneCardSafe);
   const baseScore = Math.max(1, Math.min(10, Number(raw.baseScore) || DEFAULT_CONFIG.baseScore));
   const turnTimeoutSec = Math.max(10, Math.min(60, Number(raw.turnTimeoutSec) || DEFAULT_CONFIG.turnTimeoutSec));
-  return { maxPlayers, deckCount, drawMode, maxMultiplier, baseScore, turnTimeoutSec };
+  return { maxPlayers, deckCount, drawMode, maxScoreCap, oneCardSafe, baseScore, turnTimeoutSec };
 }
 
 function pickAiProfile(existingSeats) {

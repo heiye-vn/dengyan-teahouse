@@ -9,6 +9,7 @@
       <text class="rtag">{{occupiedCount}}/{{maxPlayers}} 人</text>
       <text class="rtag">{{deckCount}} 副牌</text>
       <text class="rtag">{{drawModeLabel}}</text>
+      <text class="rtag">{{safeZoneLabel}}</text>
       <text class="rtag">{{capLabel}}</text>
     </view>
   </view>
