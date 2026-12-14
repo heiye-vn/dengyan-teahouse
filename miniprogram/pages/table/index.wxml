@@ -147,6 +147,7 @@
           出牌
         </button>
       </block>
+      <view wx:elif="{{isRoundOver}}" class="waiting-tip">本局已结束 · {{winnerName}} 胜出</view>
       <view wx:else class="waiting-tip">等待其他茶客出牌...</view>
 
       <view class="mini-tool" bindtap="onToggleSort">{{sortOrder === 'desc' ? '降序' : '升序'}}</view>

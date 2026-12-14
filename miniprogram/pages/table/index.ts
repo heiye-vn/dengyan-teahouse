@@ -63,6 +63,8 @@ Page({
     myEmoteText: '',
     isHost: true,
     isMyTurn: false,
+    isRoundOver: false,
+    winnerName: '',
     myAutoPlay: false,
     countdownSec: 25,
     myHand: [] as Card[],
@@ -209,6 +211,9 @@ Page({
       }, 2500);
     }
 
+    const prevStatus = this._prevStatus;
+    const prevTurnSeq = this._prevTurnSeq;
+
     // 根据回合序号变更播放音效与 Canvas 2D 特效
     this.triggerFeedbackEffects(room, mySeatIndex);
 
@@ -216,16 +221,14 @@ Page({
     const orderedHand = sortHand(state.myHand, this.data.sortOrder);
     const handIdSet = new Set(orderedHand.map((c) => c.id));
     const retainedSelected =
-      this._prevTurnSeq !== room.turnSeq && room.currentTurnSeat !== mySeatIndex
+      prevTurnSeq !== room.turnSeq && room.currentTurnSeat !== mySeatIndex
         ? []
         : this.data.selectedIds.filter((id) => handIdSet.has(id));
 
-    if (this._prevTurnSeq !== room.turnSeq) {
+    if (prevTurnSeq !== room.turnSeq) {
       this._cachedHints = [];
       this._hintCursor = 0;
     }
-    this._prevTurnSeq = room.turnSeq;
-    this._prevStatus = room.status;
 
     // 组装中央出牌台（带赖子变身角标）
     const lastPlayCards: TableCardView[] = [];
@@ -271,7 +274,7 @@ Page({
     // 结算弹窗在赢家打出最后一手后稍作停留（850ms），让同桌看清最后甩出的牌
     let showSettlementNow = this.data.showSettlement;
     if (room.status === 'ROUND_OVER') {
-      if (this._prevStatus !== 'ROUND_OVER') {
+      if (prevStatus !== 'ROUND_OVER') {
         showSettlementNow = false;
         if (this._settlementTimer) clearTimeout(this._settlementTimer);
         this._settlementTimer = setTimeout(() => {
@@ -288,6 +291,14 @@ Page({
         this._settlementTimer = null;
       }
     }
+
+    const winnerSeatObj =
+      room.winnerSeat !== null ? room.seats[room.winnerSeat] : null;
+    const isRoundOver = room.status === 'ROUND_OVER';
+    const winnerName = winnerSeatObj ? winnerSeatObj.nickName : '';
+
+    this._prevTurnSeq = room.turnSeq;
+    this._prevStatus = room.status;
 
     const turnSeat = room.seats[room.currentTurnSeat];
     const leadBannerText = !room.lastPlay && turnSeat
@@ -314,6 +325,8 @@ Page({
       mySeat,
       isHost,
       isMyTurn,
+      isRoundOver,
+      winnerName,
       myAutoPlay: Boolean(mySeatRaw?.autoPlay),
       countdownSec,
       myHand: orderedHand,
