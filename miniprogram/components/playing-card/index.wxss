@@ -1,9 +1,10 @@
 .card {
   position: relative;
-  background: linear-gradient(180deg, #FDFBF6 0%, #F5EEE0 100%);
-  border: 1.5rpx solid #D5C4A1;
+  /* 精确对齐插画温润象牙白纸张底色，配合 multiply 无缝融底 */
+  background: #FCF9F2;
+  border: 1.5rpx solid #D4C5A9;
   border-radius: 14rpx;
-  box-shadow: 0 6rpx 16rpx rgba(4, 15, 11, 0.45), inset 0 1rpx 0 rgba(255, 255, 255, 0.9);
+  box-shadow: 0 6rpx 16rpx rgba(4, 15, 11, 0.45), inset 0 1rpx 0 rgba(255, 255, 255, 0.95);
   overflow: hidden;
   transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease;
   user-select: none;
@@ -30,23 +31,37 @@
 .card--selected {
   transform: translateY(-28rpx);
   border-color: #D2AC67;
-  box-shadow: 0 14rpx 24rpx rgba(0, 0, 0, 0.55), 0 0 0 2rpx rgba(210, 172, 103, 0.7);
+  box-shadow: 0 14rpx 24rpx rgba(0, 0, 0, 0.55), 0 0 0 2rpx rgba(210, 172, 103, 0.78);
 }
 
 .card--highlighted {
-  filter: brightness(0.92);
+  filter: brightness(0.93);
   border-color: #E8C988;
 }
 
+/* 左上角点数 + 立体花色 */
 .corner {
   position: absolute;
   top: 7rpx;
   left: 7rpx;
+  width: 34rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
   line-height: 1;
-  z-index: 2;
+  z-index: 3;
+}
+
+.card--md .corner {
+  top: 5rpx;
+  left: 5rpx;
+  width: 26rpx;
+}
+
+.card--sm .corner {
+  top: 4rpx;
+  left: 4rpx;
+  width: 20rpx;
 }
 
 .card--lg .rank {
@@ -55,187 +70,165 @@
   letter-spacing: -2rpx;
 }
 
-.card--lg .suit {
-  font-size: 24rpx;
-  margin-top: 2rpx;
-}
-
 .card--md .rank {
-  font-size: 28rpx;
+  font-size: 27rpx;
   font-weight: 800;
-}
-
-.card--md .suit {
-  font-size: 18rpx;
-  margin-top: 2rpx;
+  letter-spacing: -1.5rpx;
 }
 
 .card--sm .rank {
-  font-size: 21rpx;
-  font-weight: 700;
+  font-size: 20rpx;
+  font-weight: 800;
 }
 
-.card--sm .suit {
-  font-size: 15rpx;
+.suit-corner {
+  width: 24rpx;
+  height: 24rpx;
+  margin-top: 4rpx;
+}
+
+.card--md .suit-corner {
+  width: 18rpx;
+  height: 18rpx;
+  margin-top: 3rpx;
+}
+
+.card--sm .suit-corner {
+  width: 14rpx;
+  height: 14rpx;
+  margin-top: 2rpx;
 }
 
 .ink {
-  color: #1C2321;
+  color: #1A2220;
 }
 
 .cinnabar {
-  color: #B8332A;
+  color: #C42B23;
 }
 
-.joker-corner {
+/* 大小王左上角无字小丑帽角标 */
+.joker-hat-corner {
   position: absolute;
   top: 8rpx;
-  left: 7rpx;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  font-size: 23rpx;
-  font-weight: 800;
-  line-height: 1.05;
-  z-index: 2;
+  left: 6rpx;
+  width: 34rpx;
+  height: 34rpx;
+  z-index: 3;
+  pointer-events: none;
 }
 
-.card--md .joker-corner {
-  font-size: 17rpx;
+.card--md .joker-hat-corner {
   top: 6rpx;
-  left: 5rpx;
+  left: 4rpx;
+  width: 26rpx;
+  height: 26rpx;
 }
 
-.joker-big {
-  color: #B8332A;
+.card--sm .joker-hat-corner {
+  top: 4rpx;
+  left: 3rpx;
+  width: 20rpx;
+  height: 20rpx;
 }
 
-.joker-small {
-  color: #1A5C48;
-}
-
-/* 大小王 & A/J/Q/K 高清扑克插画 */
+/* 商业精绘插画（大王/小王/J/Q/K/A） */
 .art-img {
   position: absolute;
   pointer-events: none;
   z-index: 1;
+  mix-blend-mode: multiply;
 }
 
 .card--lg .art-img--joker {
-  right: 4rpx;
-  bottom: 6rpx;
-  width: 96rpx;
-  height: 142rpx;
+  right: 2rpx;
+  bottom: 4rpx;
+  width: 108rpx;
+  height: 146rpx;
 }
 
 .card--md .art-img--joker {
-  right: 2rpx;
-  bottom: 4rpx;
-  width: 72rpx;
-  height: 106rpx;
+  right: 1rpx;
+  bottom: 2rpx;
+  width: 80rpx;
+  height: 108rpx;
 }
 
 .card--sm .art-img--joker {
-  right: 2rpx;
+  right: 1rpx;
   bottom: 2rpx;
-  width: 52rpx;
-  height: 76rpx;
+  width: 58rpx;
+  height: 78rpx;
 }
 
 .card--lg .art-img--court {
-  right: 6rpx;
-  bottom: 8rpx;
-  width: 88rpx;
-  height: 124rpx;
+  right: 2rpx;
+  bottom: 4rpx;
+  width: 100rpx;
+  height: 134rpx;
 }
 
 .card--md .art-img--court {
-  right: 4rpx;
-  bottom: 5rpx;
-  width: 66rpx;
-  height: 92rpx;
+  right: 2rpx;
+  bottom: 3rpx;
+  width: 74rpx;
+  height: 98rpx;
 }
 
 .card--sm .art-img--court {
+  right: 1rpx;
+  bottom: 2rpx;
+  width: 54rpx;
+  height: 72rpx;
+}
+
+.card--lg .art-img--ace {
+  right: 6rpx;
+  bottom: 8rpx;
+  width: 88rpx;
+  height: 118rpx;
+}
+
+.card--md .art-img--ace {
+  right: 4rpx;
+  bottom: 6rpx;
+  width: 66rpx;
+  height: 88rpx;
+}
+
+.card--sm .art-img--ace {
   right: 3rpx;
   bottom: 4rpx;
   width: 48rpx;
-  height: 68rpx;
+  height: 64rpx;
 }
 
-/* 数字牌（2–10）复古金线内框与大花色主图案 */
-.pip-frame {
+/* 2–10 数字牌右下超大饱满立体主花色（欢乐斗地主式极简大方布局） */
+.suit-hero {
   position: absolute;
-  right: 8rpx;
-  bottom: 8rpx;
-  width: 78rpx;
-  height: 112rpx;
-  border: 1.5rpx solid rgba(201, 158, 78, 0.42);
-  border-radius: 10rpx;
-  background: rgba(201, 158, 78, 0.05);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  right: 12rpx;
+  bottom: 14rpx;
+  width: 74rpx;
+  height: 74rpx;
+  pointer-events: none;
   z-index: 1;
 }
 
-.card--md .pip-frame {
+.card--md .suit-hero {
+  right: 9rpx;
+  bottom: 10rpx;
+  width: 54rpx;
+  height: 54rpx;
+}
+
+.card--sm .suit-hero {
   right: 6rpx;
-  bottom: 6rpx;
-  width: 58rpx;
-  height: 82rpx;
-  border-radius: 7rpx;
+  bottom: 7rpx;
+  width: 38rpx;
+  height: 38rpx;
 }
 
-.card--sm .pip-frame {
-  right: 4rpx;
-  bottom: 4rpx;
-  width: 42rpx;
-  height: 60rpx;
-  border-radius: 6rpx;
-}
-
-.pip-main {
-  font-size: 62rpx;
-  line-height: 1;
-  opacity: 0.88;
-}
-
-.card--md .pip-main {
-  font-size: 44rpx;
-}
-
-.card--sm .pip-main {
-  font-size: 30rpx;
-}
-
-.pip-two {
-  font-size: 40rpx;
-  line-height: 1;
-  opacity: 0.9;
-}
-
-.pip-two--top {
-  margin-bottom: 10rpx;
-}
-
-.pip-two--bot {
-  transform: rotate(180deg);
-}
-
-.card--md .pip-two {
-  font-size: 28rpx;
-}
-
-.card--md .pip-two--top {
-  margin-bottom: 6rpx;
-}
-
-.card--sm .pip-two {
-  font-size: 20rpx;
-}
-
+/* 赖子变身角标 */
 .wild-badge {
   position: absolute;
   top: 0;
@@ -246,5 +239,5 @@
   font-weight: 700;
   padding: 2rpx 8rpx;
   border-bottom-left-radius: 10rpx;
-  z-index: 3;
+  z-index: 4;
 }

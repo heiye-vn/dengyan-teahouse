@@ -1,21 +1,20 @@
 import type { Card } from '../../engine/index';
 import { rankLabel } from '../../engine/index';
 
-const SUIT_GLYPHS: Record<string, string> = {
-  S: '♠',
-  H: '♥',
-  C: '♣',
-  D: '♦',
-  JOKER: '',
-};
+function resolveSuitSrc(suit: Card['suit']): string {
+  if (suit === 'S' || suit === 'H' || suit === 'C' || suit === 'D') {
+    return `/assets/cards/suit_${suit}.png`;
+  }
+  return '';
+}
 
-function resolveCardArtSrc(card: Card): string {
-  if (card.rank === 17) return '/assets/cards/joker_big.png';
-  if (card.rank === 16) return '/assets/cards/joker_small.png';
+function resolveArtSrc(card: Card): string {
+  if (card.rank === 17) return '/assets/cards/joker_big.jpg';
+  if (card.rank === 16) return '/assets/cards/joker_small.jpg';
   const tone = card.suit === 'H' || card.suit === 'D' ? 'red' : 'ink';
-  if (card.rank === 11) return `/assets/cards/court_j_${tone}.png`;
-  if (card.rank === 12) return `/assets/cards/court_q_${tone}.png`;
-  if (card.rank === 13) return `/assets/cards/court_k_${tone}.png`;
+  if (card.rank === 11) return `/assets/cards/court_j_${tone}.jpg`;
+  if (card.rank === 12) return `/assets/cards/court_q_${tone}.jpg`;
+  if (card.rank === 13) return `/assets/cards/court_k_${tone}.jpg`;
   if (card.rank === 14 && (card.suit === 'S' || card.suit === 'H' || card.suit === 'C' || card.suit === 'D')) {
     return `/assets/cards/ace_${card.suit}.png`;
   }
@@ -48,11 +47,12 @@ Component({
 
   data: {
     rankText: '',
-    suitGlyph: '',
     colorClass: 'ink',
     isJoker: false,
     isBigJoker: false,
-    isTwo: false,
+    isPortrait: false,
+    suitSrc: '',
+    jokerHatSrc: '',
     artSrc: '',
   },
 
@@ -62,20 +62,21 @@ Component({
       const isJoker = card.rank >= 16;
       const isBigJoker = card.rank === 17;
       const isRed = card.suit === 'H' || card.suit === 'D' || isBigJoker;
+      const isPortrait = isJoker || (card.rank >= 11 && card.rank <= 13);
+
       this.setData({
-        rankText: isJoker ? (isBigJoker ? '大王' : '小王') : rankLabel(card.rank),
-        suitGlyph: SUIT_GLYPHS[card.suit] || '',
-        colorClass: isJoker
-          ? isBigJoker
-            ? 'joker-big'
-            : 'joker-small'
-          : isRed
-            ? 'cinnabar'
-            : 'ink',
+        rankText: isJoker ? '' : rankLabel(card.rank),
+        colorClass: isRed ? 'cinnabar' : 'ink',
         isJoker,
         isBigJoker,
-        isTwo: card.rank === 15,
-        artSrc: resolveCardArtSrc(card),
+        isPortrait,
+        suitSrc: resolveSuitSrc(card.suit),
+        jokerHatSrc: isJoker
+          ? isBigJoker
+            ? '/assets/cards/joker_hat_big.png'
+            : '/assets/cards/joker_hat_small.png'
+          : '',
+        artSrc: resolveArtSrc(card),
       });
     },
   },
